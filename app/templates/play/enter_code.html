@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+{% import "ui/macros.html" as ui %}
+{% block content %}
+<section class="play-narrow stack">
+  <div class="play-hero">
+    {{ bk.bucket(fill=5, size="sm", label="Bucket") }}
+    <h1 class="page-title">Join a bucket</h1>
+    <p class="lead">Type the code shown on the host's screen.</p>
+  </div>
+  {{ ui.flashes() }}
+  <form class="stack" method="get" action="{{ url_for('play.enter_code') }}">
+    <div class="field{% if error %} field--error{% endif %}">
+      <label for="f-code">Join code</label>
+      <input class="input code-input" id="f-code" name="code" value="{{ value }}" required
+        maxlength="{{ code_len + 2 }}" autocomplete="off" autocapitalize="characters" spellcheck="false"
+        enterkeyhint="go" placeholder="ABCDE"{% if error %} aria-invalid="true" aria-describedby="f-code-err"{% endif %} autofocus>
+      {% if error %}<span class="field__error" id="f-code-err">{{ error }}</span>{% endif %}
+    </div>
+    {{ ui.button("Join", "primary", type="submit", icon_name="arrow") }}
+  </form>
+</section>
+{% endblock %}

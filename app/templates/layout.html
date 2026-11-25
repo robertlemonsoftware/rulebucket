@@ -1,5 +1,11 @@
 {#- App layout: every app page extends this, not ui/base.html directly. -#}
 {% extends "ui/base.html" %}
+{% import "_bucket.html" as bk %}
 {% block title %}{% if page_title is defined %}{{ page_title }} · {% endif %}{{ app_title }}{% endblock %}
+{% block description %}Players drop rules, dares and questions into a bucket from their phones; the host draws them at random.{% endblock %}
+{#- Dark by default (D-008): must stay a blocking script right after ui/theme.js.
+    Pages whose scripts POST add <meta name="csrf-token"> in {% block page_head %}. -#}
+{% block head %}<script src="{{ url_for('static', filename='js/theme-default.js') }}"></script>{% block page_head %}{% endblock %}{% endblock %}
+{% block icons %}{{ bk.icons() }}{% endblock %}
 {% block brand %}{{ app_title }}{% endblock %}
 {% block topbar_actions %}{% include "_account.html" %}{% endblock %}

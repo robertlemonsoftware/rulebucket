@@ -6,7 +6,7 @@ import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
-from app import create_app
+from app import create_app, db
 from app.security import allow_image_origins, content_security_policy
 from tests.fake_portal import FakePortal, sign_in
 
@@ -135,6 +135,7 @@ def test_unknown_app_env_is_refused(valid_env: dict[str, str]) -> None:
 
 @pytest.fixture
 def csrf_client(valid_env: dict[str, str]) -> FlaskClient:
+    db.upgrade(valid_env["DATABASE_PATH"], quiet=True)  # the home page lists buckets
     return create_app({**valid_env, "TESTING": True, "APP_ENV": "dev"}).test_client()
 
 

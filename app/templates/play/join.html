@@ -1,0 +1,29 @@
+{% extends "layout.html" %}
+{% import "ui/macros.html" as ui %}
+{% block content %}
+<section class="play-narrow stack">
+  <div class="play-hero">
+    {{ bk.bucket(fill=5, size="sm", label="Bucket") }}
+    <p class="eyebrow mono">{{ bucket.code }}</p>
+    <h1 class="page-title">{{ bucket.title }}</h1>
+  </div>
+  {{ ui.flashes() }}
+  {% if bucket.is_live %}
+  <p class="lead">{% if bucket.show_authors %}Pick the name others will see next to your slips.{% else %}Slips are anonymous. Your name only shows in the player list.{% endif %}</p>
+  <form class="stack" method="post" action="{{ url_for('play.join_post', code=bucket.code) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="field{% if error %} field--error{% endif %}">
+      <label for="f-nickname">Your name</label>
+      <input class="input" id="f-nickname" name="nickname" value="{{ nickname }}" required
+        maxlength="{{ nickname_max }}" autocomplete="nickname" enterkeyhint="go"
+        {%- if error %} aria-invalid="true" aria-describedby="f-nickname-err"{% else %} aria-describedby="f-nickname-hint"{% endif %} autofocus>
+      {% if error %}<span class="field__error" id="f-nickname-err">{{ error }}</span>
+      {% else %}<span class="field__hint" id="f-nickname-hint">Up to {{ nickname_max }} characters. No account needed.</span>{% endif %}
+    </div>
+    {{ ui.button("Join the bucket", "primary", type="submit", icon_name="arrow") }}
+  </form>
+  {% else %}
+  {{ ui.empty_state("This bucket has ended", "Ask the host for a new code.", "Enter another code", url_for("play.enter_code")) }}
+  {% endif %}
+</section>
+{% endblock %}

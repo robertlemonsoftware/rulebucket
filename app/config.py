@@ -4,6 +4,7 @@ In development, `flask run` loads `.env` automatically (python-dotenv). In
 production the process environment is the only source. Tests pass a mapping.
 """
 
+import re
 from collections.abc import Mapping
 from typing import Any
 
@@ -21,6 +22,12 @@ REQUIRED_VARS: tuple[str, ...] = (
 # so plain-HTTP localhost works; anything unset is treated as prod (P:D-031).
 APP_ENVS: tuple[str, ...] = ("dev", "prod")
 DEFAULT_APP_ENV = "prod"
+
+# Optional: the address phones use to reach this app, for the join link and QR code
+# (e.g. http://192.168.1.20:5003 when testing on the LAN). Unset: the address the host
+# screen was opened on. Scheme and host[:port] only.
+OPTIONAL_VARS: tuple[str, ...] = ("JOIN_BASE_URL",)
+_BASE_URL_RE = re.compile(r"https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?")
 
 
 class ConfigError(RuntimeError):
@@ -45,4 +52,8 @@ def load_config(source: Mapping[str, Any]) -> dict[str, Any]:
     if app_env not in APP_ENVS:
         raise ConfigError(f"APP_ENV must be one of: {', '.join(APP_ENVS)}.")
     settings["APP_ENV"] = app_env
+    join_base = str(source.get("JOIN_BASE_URL") or "").strip().rstrip("/")
+    if join_base and not _BASE_URL_RE.fullmatch(join_base):
+        raise ConfigError("JOIN_BASE_URL must look like http://host:port (no path).")
+    settings["JOIN_BASE_URL"] = join_base or None
     return settings

@@ -1,0 +1,91 @@
+{% extends "layout.html" %}
+{% import "ui/macros.html" as ui %}
+{#- The big screen: join panel, the bucket and its draw controls, live activity.
+    Driven by static/js/stage.js; slip text never reaches this page until drawn. -#}
+{% block page_head %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
+{% block content %}
+<div class="stage" data-stage
+  data-state-url="{{ url_for('host.state', code=bucket.code) }}"
+  data-draw-url="{{ url_for('host.draw', code=bucket.code) }}"
+  data-dismiss-url="{{ url_for('host.dismiss', code=bucket.code) }}"
+  data-accepting-url="{{ url_for('host.accepting', code=bucket.code) }}"
+  data-return-url="{{ url_for('host.put_back', code=bucket.code, slip_id=0) }}">
+  <script type="application/json" id="stage-state" nonce="{{ csp_nonce() }}">{{ state|tojson }}</script>
+
+  <header class="stage__head">
+    <div class="stage__title">
+      <h1 class="page-title" data-title>{{ bucket.title }}</h1>
+      <span class="row">
+        <span data-live>{% if bucket.is_live %}{{ ui.pill("Live", "success") }}{% else %}{{ ui.pill("Ended", "danger") }}{% endif %}</span>
+        <span class="pill" data-paused{% if bucket.accepting %} hidden{% endif %}>Submissions paused</span>
+      </span>
+    </div>
+    <div class="row">
+      {{ ui.button("Pause submissions" if bucket.accepting else "Resume submissions", "ghost", icon_name="pause" if bucket.accepting else "play", attrs={"data-accepting": "1" if bucket.accepting else "0"}) }}
+      {{ ui.button("Manage", "ghost", href=url_for("host.manage", code=bucket.code), icon_name="s") }}
+      {{ ui.icon_button("expand", "Full screen (F)", {"data-fullscreen": ""}) }}
+    </div>
+  </header>
+
+  <div class="stage__grid">
+    <aside class="stage__join panel-hud" aria-label="How to join">
+      <p class="eyebrow">Scan to join</p>
+      <a class="qr-wrap" href="{{ join_link }}" target="_blank" rel="noopener">{{ qr }}<span class="visually-hidden">Join link</span></a>
+      <p class="eyebrow">or go to <b class="mono rb-url">{{ join_short }}</b> and enter</p>
+      <p class="code-chars" aria-label="Join code {{ bucket.code|join(' ') }}">{% for ch in bucket.code %}<span>{{ ch }}</span>{% endfor %}</p>
+      <div class="stage__roster">
+        <p class="eyebrow"><span class="mono" data-player-count>{{ state.counts.players }}</span> <span data-player-word>{{ "player" if state.counts.players == 1 else "players" }}</span></p>
+        <ul class="roster" data-roster>{% for name in state.players %}<li>{{ name }}</li>{% endfor %}</ul>
+      </div>
+    </aside>
+
+    <section class="stage__center" aria-label="The bucket">
+      <div class="stage__bucket-wrap">
+        {{ bk.bucket(fill=state.counts["in"], size="xl") }}
+      </div>
+      <p class="stage__count"><span class="stage__count-num mono" data-in-count aria-live="polite">{{ state.counts["in"] }}</span>
+        <span class="muted" data-in-word>{{ "slip in the bucket" if state.counts["in"] == 1 else "slips in the bucket" }}</span></p>
+      <div class="kind-filter" role="radiogroup" aria-label="Draw from">
+        <button class="kind-chip" type="button" role="radio" aria-checked="true" data-kind="">Any <span class="mono" data-kind-count="">{{ state.counts["in"] }}</span></button>
+        {% for key, label in kinds.items() %}
+        {#- A kind that's turned off still shows while slips of it are in the bucket. #}
+        <button class="kind-chip kind-chip--{{ key }}" type="button" role="radio" aria-checked="false" data-kind="{{ key }}"{% if key not in bucket.kinds and not state.counts.by_kind[key] %} hidden{% endif %}>{{ label }} <span class="mono" data-kind-count="{{ key }}">{{ state.counts.by_kind[key] }}</span></button>
+        {% endfor %}
+      </div>
+      <button class="btn btn--primary draw-btn" type="button" data-draw{% if not bucket.is_live %} disabled{% endif %}>{{ ui.icon("shuffle") }}Draw a slip</button>
+      <p class="muted stage__keys"><kbd>Space</kbd> draw · <kbd>Esc</kbd> close · <kbd>B</kbd> put back · <kbd>F</kbd> full screen</p>
+    </section>
+
+    <aside class="stage__feed panel-hud" aria-label="Activity">
+      <p class="eyebrow">Live activity</p>
+      <ol class="feed" data-feed aria-live="polite"></ol>
+      <p class="muted feed__empty" data-feed-empty>New slips show up here as players add them. What they say stays hidden until drawn.</p>
+    </aside>
+  </div>
+
+  <div class="fx-layer" data-fx aria-hidden="true"></div>
+
+  <div class="reveal" data-reveal hidden role="dialog" aria-modal="true" aria-labelledby="reveal-body">
+    <div class="reveal__scrim" data-reveal-close></div>
+    <article class="reveal__card" data-reveal-card>
+      <div class="reveal__meta">
+        <span class="tag reveal__kind" data-reveal-kind></span>
+        <span class="mono" data-reveal-number></span>
+      </div>
+      <p class="reveal__body" id="reveal-body" data-reveal-body></p>
+      <p class="reveal__author muted" data-reveal-author></p>
+      <div class="row reveal__actions">
+        {{ ui.button("Draw another", "primary", icon_name="shuffle", attrs={"data-draw-again": ""}) }}
+        {{ ui.button("Put back", "default", icon_name="undo", attrs={"data-put-back": ""}) }}
+        {{ ui.button("Close", "ghost", icon_name="x", attrs={"data-reveal-close": ""}) }}
+      </div>
+    </article>
+  </div>
+  <div class="toast-slot" data-toast-slot></div>
+</div>
+{% endblock %}
+{% block footer %}{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/rb.js') }}"></script>
+<script src="{{ url_for('static', filename='js/stage.js') }}"></script>
+{% endblock %}

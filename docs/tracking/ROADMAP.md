@@ -22,17 +22,45 @@ Status key: idea | planned | in-progress | done
     `SSO_REDIRECT_URI`, `SECRET_KEY`, `DATABASE_PATH`. Public keys come from the portal JWKS.
   - [x] 4. **Auth**: `/auth/login`, `/auth/callback`, `/auth/logout` with the code flow
     (template, vendored `portal_client.py` until P:R-012).
-  - [ ] 5. **Authorization**: gate routes on yes/no entitlements, enforce number limits by
-    counting in the app, least-privileged default for missing keys (template helpers;
-    apply them to this app's own routes).
-  - [ ] 6. **Data**: app-local tables keyed by portal `sub`; no cross-app database access.
-  - [ ] 7. **UI**: extend `layout.html`; tokens and shared macros only.
+  - [x] 5. **Authorization** (2026-11-24): hosting `@login_required`, player routes `@public`
+    (D-002); limits counted in the app (D-005).
+  - [x] 6. **Data** (2026-11-24): `buckets`, `players`, `slips`, `draws` (migration 0002);
+    hosts keyed by `sub`.
+  - [x] 7. **UI** (2026-11-24): HUD-lite tokens and macros; app.css adds the bucket, stage
+    and animations (D-004).
   - [ ] 8. **DNS and TLS**: subdomain (wildcard cert), Gunicorn service and proxy route
     (`deploy/`, pending P:D-005).
   - [ ] 9. **Verify**: sign-in handoff, a user without access is handled, expired token
     rejected, logout behaves, accessibility check passes.
   - [ ] 10. **Publish** a tile on the landing page by setting the app visibility in the portal.
-  - [ ] Delete the example feature (`README.md` "Delete the example feature").
+  - [x] Delete the example feature (2026-11-24; `items` dropped in migration 0002).
+  - Portal tile: already exists (Rule Bucket, `rulebucket.roblemon.net`, pink); no change.
 - Depends on: —
 - Acceptance criteria: every item ticked; anything reusable by another app proposed for
   a shared package and logged in the portal ROADMAP.
+
+### R-002: Rate-limit the public endpoints
+- Status: idea
+- Priority: P2
+- Area: infra
+- Description: Join and slip submission are open to anyone with the code. Caps (D-005) bound
+  the damage, but someone clearing cookies can fill a bucket's 100 player slots. Reuse
+  Boardsmith's `app/ratelimit.py` (copied from SquadStream) per IP for `POST /j/<code>`.
+- Depends on: P: extraction of the rate limiter into the template, if that happens first.
+- Acceptance criteria: more than N joins per IP per minute get a friendly 429.
+
+### R-003: Host-defined slip kinds and paid hosting
+- Status: idea
+- Priority: P3
+- Area: ui
+- Description: Let a host rename or add kinds (today fixed: Rule, Consequence, Question,
+  Dare, Other; turning kinds on and off per bucket is done, D-009, 2026-11-24). If hosting becomes licensed, move `MAX_LIVE_BUCKETS` to an entitlement.
+- Acceptance criteria: kinds stored per bucket; filters and colors follow them.
+
+### R-004: Sound effects on the big screen
+- Status: idea
+- Priority: P3
+- Area: ui
+- Description: Optional drum roll on draw and a "plink" when a slip lands, muted by default,
+  toggled on the stage.
+- Acceptance criteria: no sound until the host turns it on; respects reduced motion.

@@ -11,10 +11,10 @@ from app.auth.client import init_portal
 from app.auth.guards import init_guards, public
 from app.auth.routes import bp as auth_bp
 from app.auth.session import configure_session
-from app.config import REQUIRED_VARS, load_config
+from app.buckets import host_bp, play_bp
+from app.config import OPTIONAL_VARS, REQUIRED_VARS, load_config
 from app.db import init_db
 from app.errors import init_errors
-from app.example import bp as example_bp  # example feature: delete with app/example/
 from app.home import bp as public_bp
 from app.meta import APP_META
 from app.security import init_security
@@ -32,7 +32,13 @@ def create_app(config: Mapping[str, Any] | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_mapping(load_config(source))
     if config is not None:
-        app.config.update({k: v for k, v in config.items() if k not in (*REQUIRED_VARS, "APP_ENV")})
+        app.config.update(
+            {
+                k: v
+                for k, v in config.items()
+                if k not in (*REQUIRED_VARS, *OPTIONAL_VARS, "APP_ENV")
+            }
+        )
 
     configure_session(app)
     init_security(app)
@@ -42,7 +48,8 @@ def create_app(config: Mapping[str, Any] | None = None) -> Flask:
     init_errors(app)
     app.register_blueprint(public_bp)
     app.register_blueprint(auth_bp)
-    app.register_blueprint(example_bp)  # example feature: delete with app/example/
+    app.register_blueprint(host_bp)
+    app.register_blueprint(play_bp)
     app.context_processor(
         lambda: {
             "app_version": __version__,

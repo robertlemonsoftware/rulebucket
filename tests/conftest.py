@@ -7,7 +7,7 @@ import pytest
 from flask import Flask
 from flask.testing import FlaskClient
 
-from app import create_app
+from app import create_app, db
 from app.config import REQUIRED_VARS
 from tests.fake_portal import FakePortal
 
@@ -33,6 +33,8 @@ def valid_env(tmp_path: Path) -> dict[str, str]:
 
 @pytest.fixture
 def app(valid_env: dict[str, str]) -> Iterator[Flask]:
+    # Pages read the buckets tables, so every test app gets a migrated database.
+    db.upgrade(valid_env["DATABASE_PATH"], quiet=True)
     # CSRF is tested on its own (tests/test_security.py) so other tests needn't fetch tokens.
     yield create_app({**valid_env, "TESTING": True, "WTF_CSRF_ENABLED": False})
 

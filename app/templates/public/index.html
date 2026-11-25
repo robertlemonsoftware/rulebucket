@@ -1,19 +1,67 @@
 {% extends "layout.html" %}
 {% import "ui/macros.html" as ui %}
-{#- Placeholder home page: replace it with your app's start page. -#}
 {% block content %}
-<section class="stack">
-  <h1 class="display">{{ app_title }}</h1>
-  {% set user = current_user() %}
-  {% if user %}
-    <p class="lead">Signed in as {{ user.name or user.email }}.</p>
-    {#- Example feature: delete this link with app/example/. -#}
-    {% if user.entitlements.get("example_feature") is sameas true %}
-    <div class="row">{{ ui.button("Example items", href=url_for("example.index")) }}</div>
-    {% endif %}
+{% set user = current_user() %}
+<section class="hero rb-hero">
+  <div>
+    <p class="eyebrow">Party game helper</p>
+    <h1 class="display">Fill the bucket. <span class="rb-accent">Draw the chaos.</span></h1>
+    <p>Players drop rules, consequences, dares and questions into a shared bucket from their
+      phones. The host puts the bucket on the big screen and draws them at random.</p>
+    <form class="rb-join-inline" method="get" action="{{ url_for('play.enter_code') }}">
+      <label class="visually-hidden" for="f-home-code">Join code</label>
+      <span class="search__prompt" aria-hidden="true">&gt;</span>
+      <input class="rb-join-inline__input" id="f-home-code" name="code" placeholder="Enter a join code"
+        maxlength="{{ code_len + 2 }}" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go">
+      {{ ui.button("Join", "default" if user else "primary", type="submit", icon_name="arrow") }}
+    </form>
+  </div>
+  {{ bk.bucket(fill=9, size="lg", label="A bucket of slips") }}
+</section>
+
+{{ ui.flashes() }}
+
+{% if user %}
+<section class="section">
+  <header><h2>Host a bucket</h2><p class="muted">Open it on the screen everyone can see, then share the code.</p></header>
+  <form class="rb-create" method="post" action="{{ url_for('host.create') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ ui.input("title", "Bucket name", placeholder="Friday game night", hint="Optional, up to " ~ title_max ~ " characters.") }}
+    {{ ui.button("Start a bucket", "primary", type="submit", icon_name="p") }}
+  </form>
+</section>
+
+<section class="section">
+  <header><h2>Your buckets</h2></header>
+  {% if hosted %}
+  <ul class="list">
+    {% for item in hosted %}{% set b = item.bucket %}
+    <li>
+      <a class="list-row" href="{{ url_for('host.stage', code=b.code) }}">
+        <span class="thumb rb-thumb" aria-hidden="true">{{ ui.icon("bucket") }}</span>
+        <span class="list-row__main">
+          <span class="list-row__title">{{ b.title }}</span>
+          <span class="list-row__sub"><span class="mono">{{ b.code }}</span> · {{ item.in_count }} in the bucket of {{ item.total }}</span>
+        </span>
+        <span class="list-row__end">{% if b.is_live %}{{ ui.pill("Live", "success") }}{% else %}{{ ui.pill("Ended") }}{% endif %}</span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
   {% else %}
-    <p class="lead">Sign in with your RobLemon.net account to continue.</p>
-    <div class="row">{{ ui.button("Sign in", "primary", href=url_for("auth.login", next=request.path)) }}</div>
+  {{ ui.empty_state("No buckets yet", "Start one above. It stays open for 24 hours.") }}
   {% endif %}
 </section>
+{% else %}
+<section class="section">
+  <header><h2>How it works</h2></header>
+  <ol class="rb-steps">
+    <li><span class="mono">01</span><b>Host opens a bucket</b><span class="muted">Sign in with RobLemon.net and put the bucket on a big screen.</span></li>
+    <li><span class="mono">02</span><b>Players scan and add</b><span class="muted">Scan the QR code or type the code. No account needed.</span></li>
+    <li><span class="mono">03</span><b>Draw at random</b><span class="muted">Every slip stays secret until the host draws it.</span></li>
+  </ol>
+  <div class="row rb-gap-top">{{ ui.button("Sign in to host", "default", href=url_for("auth.login", next=request.path)) }}</div>
+</section>
+{% endif %}
 {% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/rb.js') }}"></script>{% endblock %}

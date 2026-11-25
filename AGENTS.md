@@ -18,8 +18,8 @@ uv may not be on PATH: use `py -m uv ...` for locking and the venv's Python for 
 py -m uv sync --locked                                   # create/refresh .venv
 Copy-Item .env.example .env                              # then fill in every value
 .venv\Scripts\python.exe -m flask --app wsgi migrate     # create/upgrade DATABASE_PATH
-.venv\Scripts\python.exe -m flask --app wsgi run --debug --port 5001
-.venv\Scripts\python.exe -m pytest tests\test_example.py -k limit   # narrowest test first
+.venv\Scripts\python.exe -m flask --app wsgi run --debug --port 5003
+.venv\Scripts\python.exe -m pytest tests\test_buckets.py -k draw   # narrowest test first
 # full check (same as CI)
 .venv\Scripts\python.exe -m ruff check .; .venv\Scripts\python.exe -m ruff format --check .
 .venv\Scripts\python.exe -m mypy; .venv\Scripts\python.exe -m pytest
@@ -52,7 +52,11 @@ pre_commit install`) runs ruff and file hygiene on commit; mypy and pytest run i
   and arrive with `copier update`. Look: HUD-lite (P:D-033, `../roblemon-portal/docs/DESIGN_LANGUAGE.md`).
 - Every POST form includes `csrf_token()`. No inline `<script>` without
   `nonce="{{ csp_nonce() }}"` and no inline styles (CSP, P:D-031).
-- The example feature (`app/example/`) is a demo: delete it per `README.md`, don't build on it.
+- Slip text is secret until drawn: never send `slips.body` to the host screen's state
+  endpoint or any page other than `/buckets/<code>/manage` and a draw
+  (`tests/test_buckets.py::test_stage_state_never_sends_undrawn_text`).
+- Animations live in `app/static/js/` and `app.css`; every one must check `RB.reduced`
+  and set user text with `textContent` only.
 - Deploy files in `deploy/` are stubs pending P:D-005; don't wire them up.
 
 ## Tracking

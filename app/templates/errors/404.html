@@ -3,3 +3,4 @@
 {% block title %}{{ error_title }} · {{ app_title }}{% endblock %}
 {% block brand %}{{ app_title }}{% endblock %}
 {% block topbar_actions %}{% include "_account.html" %}{% endblock %}
+{% block head %}<script src="{{ url_for('static', filename='js/theme-default.js') }}"></script>{% endblock %}

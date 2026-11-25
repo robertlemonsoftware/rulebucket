@@ -1,0 +1,134 @@
+{% extends "layout.html" %}
+{% import "ui/macros.html" as ui %}
+{#- Host-only moderation: settings, every slip (text visible), players, draw history.
+    Keep this off the shared screen: it shows what's in the bucket. -#}
+{% block content %}
+<div class="page-head">
+  <div class="page-head__title">
+    <a class="eyebrow rb-back" href="{{ url_for('host.stage', code=bucket.code) }}">{{ ui.icon("back") }}Back to the big screen</a>
+    <h1 class="page-title">{{ bucket.title }}</h1>
+    <span class="row"><span class="mono">{{ bucket.code }}</span>{% if bucket.is_live %}{{ ui.pill("Live", "success") }}{% else %}{{ ui.pill("Ended", "danger") }}{% endif %}</span>
+  </div>
+</div>
+
+{{ ui.alert("This page shows every slip.", "Keep it off the shared screen, or the secrets are out.", "warning") }}
+{{ ui.flashes() }}
+
+<div class="stats rb-gap-top">
+  {{ ui.stat("In the bucket", counts["in"]) }}
+  {{ ui.stat("Drawn", counts.out) }}
+  {{ ui.stat("Players", counts.players) }}
+  {{ ui.stat("Draws so far", history|length) }}
+</div>
+
+<div class="split section">
+  <div>
+    <section>
+      <header class="rb-section-head"><h2>Slips</h2>
+        {% if counts.out %}
+        <form class="inline-form" method="post" action="{{ url_for('host.refill', code=bucket.code) }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          {{ ui.button("Put all drawn slips back", "ghost", type="submit", icon_name="undo") }}
+        </form>
+        {% endif %}
+      </header>
+      {% if slips %}
+      <ul class="list">
+        {% for slip in slips %}
+        <li class="list-row list-row--plain{% if slip.state == 'out' %} list-row--off{% endif %}">
+          <span class="list-row__main">
+            <span class="rb-slip-text">{{ slip.body }}</span>
+            <span class="list-row__sub">{{ ui.tag(kinds.get(slip.kind, "Other"), kind_tags.get(slip.kind, "neutral")) }} {{ slip.author }}{% if slip.state == 'out' %} · drawn{% endif %}</span>
+          </span>
+          <span class="list-row__end row">
+            {% if slip.state == 'out' %}
+            <form class="inline-form" method="post" action="{{ url_for('host.put_back', code=bucket.code, slip_id=slip.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn--ghost btn--sm" type="submit">Put back</button>
+            </form>
+            {% endif %}
+            <form class="inline-form" method="post" action="{{ url_for('host.delete_slip', code=bucket.code, slip_id=slip.id) }}" data-confirm="Delete this slip?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn--icon" type="submit" aria-label="Delete slip" title="Delete slip">{{ ui.icon("x") }}</button>
+            </form>
+          </span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      {{ ui.empty_state("The bucket is empty", "Share the code from the big screen so players can add slips.", "Back to the big screen", url_for("host.stage", code=bucket.code)) }}
+      {% endif %}
+    </section>
+
+    <section class="section">
+      <header><h2>Draw history</h2></header>
+      {% if history %}
+      <ol class="list">
+        {% for d in history %}
+        <li class="list-row list-row--plain">
+          <span class="list-row__main"><span class="rb-slip-text">{{ d.body }}</span>
+            <span class="list-row__sub">{{ ui.tag(d.kind_label, kind_tags.get(d.kind, "neutral")) }} {{ d.author }}</span></span>
+          <span class="mono">#{{ d.number }}</span>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="muted">Nothing drawn yet.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="stack">
+    {% call ui.card("Settings") %}
+    <form class="stack" method="post" action="{{ url_for('host.settings', code=bucket.code) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {{ ui.input("title", "Bucket name", value=bucket.title, required=True, hint="Up to " ~ title_max ~ " characters.") }}
+      <fieldset class="rb-kinds">
+        <legend class="eyebrow">Kinds of slip players can add</legend>
+        {% for key, label in kinds.items() %}{{ ui.checkbox("kinds", label, checked=key in bucket.kinds, value=key) }}{% endfor %}
+        <span class="field__hint">Keep at least one on. Slips already in the bucket can still be drawn.</span>
+      </fieldset>
+      {{ ui.checkbox("accepting", "Take new slips", checked=bucket.accepting) }}
+      {{ ui.checkbox("replace_draws", "Drawn slips stay in the bucket (can come up again)", checked=bucket.replace_draws) }}
+      {{ ui.checkbox("show_authors", "Show who wrote each slip on the big screen (off: anonymous)", checked=bucket.show_authors) }}
+      <div class="row">{{ ui.button("Save settings", "primary", type="submit") }}</div>
+    </form>
+    {% endcall %}
+
+    {% call ui.card("Players") %}
+    {% if players %}
+    <ul class="list">
+      {% for p in players %}
+      <li class="list-row list-row--plain">
+        <span class="list-row__main"><span class="list-row__title">{{ p.nickname }}</span>
+          <span class="list-row__sub">{{ p.slip_count }} slip{{ "" if p.slip_count == 1 else "s" }}{% if p.sub %} · signed in{% endif %}</span></span>
+        <form class="inline-form" method="post" action="{{ url_for('host.remove_player', code=bucket.code, player_id=p.id) }}" data-confirm="Remove {{ p.nickname }} and the slips they still have in the bucket?">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn--ghost btn--sm" type="submit">Remove</button>
+        </form>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="muted">No one has joined yet.</p>
+    {% endif %}
+    {% endcall %}
+
+    {% call ui.card("Finish") %}
+    <div class="stack">
+      {% if bucket.is_live %}
+      <form method="post" action="{{ url_for('host.end', code=bucket.code) }}" data-confirm="End this bucket? Players can't join or add slips after this.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ ui.button("End bucket", "default", type="submit") }}
+      </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('host.delete', code=bucket.code) }}" data-confirm="Delete this bucket and every slip in it? This can't be undone.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {{ ui.button("Delete bucket", "danger", type="submit") }}
+      </form>
+    </div>
+    {% endcall %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/rb.js') }}"></script>{% endblock %}

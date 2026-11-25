@@ -1,0 +1,68 @@
+{% extends "layout.html" %}
+{% import "ui/macros.html" as ui %}
+{#- The phone screen: write a slip, drop it in, see what the host just drew.
+    Driven by static/js/play.js; works as a plain form without it. -#}
+{% block page_head %}<meta name="csrf-token" content="{{ csrf_token() }}">{% endblock %}
+{% block content %}
+<section class="play-narrow play" data-play
+  data-feed-url="{{ url_for('play.feed', code=bucket.code) }}"
+  data-rev="{{ feed.rev }}">
+  <script type="application/json" id="play-feed" nonce="{{ csp_nonce() }}">{{ feed|tojson }}</script>
+
+  <header class="play__head">
+    <div>
+      <p class="eyebrow"><span class="mono">{{ bucket.code }}</span> · you're <b>{{ player.nickname }}</b></p>
+      <h1 class="page-title">{{ bucket.title }}</h1>
+    </div>
+    <span class="pill pill--info play__count"><span class="mono" data-in-count>{{ feed.in_count }}</span>&nbsp;in</span>
+  </header>
+
+  {{ ui.flashes() }}
+
+  <div class="now" data-now aria-live="polite">
+    <p class="eyebrow">Just drawn</p>
+    <div class="now__card" data-now-card{% if not feed.current %} hidden{% endif %}>
+      <span class="tag" data-now-kind>{% if feed.current %}{{ feed.current.kind_label }}{% endif %}</span>
+      <p class="now__body" data-now-body>{% if feed.current %}{{ feed.current.body }}{% endif %}</p>
+    </div>
+    <p class="muted now__wait" data-now-wait{% if feed.current %} hidden{% endif %}>Waiting for the host to draw.</p>
+  </div>
+
+  <form class="slip-form stack" method="post" action="{{ url_for('play.add_slip', code=bucket.code) }}" data-slip-form>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <fieldset class="kinds">
+      <legend class="eyebrow">What kind of slip?</legend>
+      {% for key, label in kinds.items() %}
+      {%- set on = key in bucket.kinds %}
+      <label class="kind-chip kind-chip--{{ key }}" data-kind-chip="{{ key }}"{% if not on %} hidden{% endif %}><input type="radio" name="kind" value="{{ key }}"{% if key == default_kind %} checked{% endif %}{% if not on %} disabled{% endif %}><span>{{ label }}</span></label>
+      {% endfor %}
+    </fieldset>
+    <div class="field slip-field">
+      <label for="f-body">Your slip</label>
+      <textarea class="input slip-input" id="f-body" name="body" rows="4" required maxlength="{{ body_max }}"
+        placeholder="Anyone wearing red sings the next round" aria-describedby="f-body-hint" data-slip-body></textarea>
+      <span class="field__hint" id="f-body-hint"><span class="mono" data-chars>0</span>/{{ body_max }} · stays secret until drawn{% if not bucket.show_authors %}, and anonymous{% endif %}</span>
+    </div>
+    <p class="alert alert--warning" data-closed{% if feed.open %} hidden{% endif %}><b data-closed-text>{% if feed.status != "live" %}This bucket has ended.{% else %}The host paused new slips.{% endif %}</b></p>
+    <button class="btn btn--primary btn--block drop-btn" type="submit" data-drop{% if not feed.open %} disabled{% endif %}>{{ ui.icon("send") }}Drop it in the bucket</button>
+  </form>
+
+  <div class="play__bucket">
+    {{ bk.bucket(fill=feed.in_count, size="md") }}
+    <p class="muted">You've added <span class="mono" data-mine>{{ feed.mine }}</span>.</p>
+  </div>
+
+  <form class="inline-form play__leave" method="post" action="{{ url_for('play.leave', code=bucket.code) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    {{ ui.button("Leave this bucket", "ghost", type="submit") }}
+  </form>
+
+  <div class="fx-layer" data-fx aria-hidden="true"></div>
+  <div class="toast-slot" data-toast-slot></div>
+</section>
+{% endblock %}
+{% block footer %}{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/rb.js') }}"></script>
+<script src="{{ url_for('static', filename='js/play.js') }}"></script>
+{% endblock %}

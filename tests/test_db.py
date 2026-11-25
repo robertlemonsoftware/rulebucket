@@ -7,21 +7,21 @@ from flask import Flask
 from sqlalchemy import insert, inspect, select, text
 
 from app import db
-from app.models import items
+from app.models import buckets
 
 
 def test_migrate_empty_database(tmp_path: Path) -> None:
     path = tmp_path / "fresh.db"
     db.upgrade(path, quiet=True)
-    assert db.current_revision(path) == "0001"
+    assert db.current_revision(path) == "0003"
     engine = db.make_engine(path, pooled=False)
     try:
         insp = inspect(engine)
-        assert "items" in insp.get_table_names()
-        cols = {c["name"]: c for c in insp.get_columns("items")}
-        assert set(cols) == {"id", "sub", "title", "created_at"}
-        assert cols["sub"]["nullable"] is False
-        assert any(ix["column_names"] == ["sub"] for ix in insp.get_indexes("items"))
+        assert {"buckets", "players", "slips", "draws"} <= set(insp.get_table_names())
+        assert "items" not in insp.get_table_names()
+        cols = {c["name"]: c for c in insp.get_columns("buckets")}
+        assert cols["host_sub"]["nullable"] is False
+        assert any(ix["column_names"] == ["host_sub"] for ix in insp.get_indexes("buckets"))
     finally:
         engine.dispose()
 
@@ -30,15 +30,16 @@ def test_migrate_twice_is_a_no_op(tmp_path: Path) -> None:
     path = tmp_path / "again.db"
     db.upgrade(path, quiet=True)
     db.upgrade(path, quiet=True)
-    assert db.current_revision(path) == "0001"
+    assert db.current_revision(path) == "0003"
 
 
-def test_migrate_command(app: Flask) -> None:
+def test_migrate_command(app: Flask, tmp_path: Path) -> None:
+    app.config["DATABASE_PATH"] = str(tmp_path / "cli.db")  # the fixture's is migrated
     result = app.test_cli_runner().invoke(args=["migrate"])
     assert result.exit_code == 0, result.output
-    assert "-> 0001" in result.output
+    assert "-> 0003" in result.output
     again = app.test_cli_runner().invoke(args=["migrate"])
-    assert "up to date (revision 0001)" in again.output
+    assert "up to date (revision 0003)" in again.output
 
 
 def test_every_connection_has_pragmas(tmp_path: Path) -> None:
@@ -57,14 +58,15 @@ def test_relative_path_is_under_repo_root() -> None:
 def test_transaction_commits_and_rolls_back(tmp_path: Path) -> None:
     path = tmp_path / "tx.db"
     db.upgrade(path, quiet=True)
-    row = {"sub": "usr_1", "title": "a", "created_at": db.utcnow()}
+    now = db.utcnow()
+    row = {"host_sub": "usr_1", "title": "a", "created_at": now, "expires_at": now}
     with db.connect(path) as conn:
         with db.transaction(conn):
-            conn.execute(insert(items).values(**row))
+            conn.execute(insert(buckets).values(code="AAAAA", **row))
         with pytest.raises(RuntimeError), db.transaction(conn):
-            conn.execute(insert(items).values(**row))
+            conn.execute(insert(buckets).values(code="BBBBB", **row))
             raise RuntimeError("boom")
-        assert conn.execute(select(items.c.title)).scalars().all() == ["a"]
+        assert conn.execute(select(buckets.c.code)).scalars().all() == ["AAAAA"]
 
 
 def test_request_connection_is_closed_after_request(app: Flask) -> None:
@@ -72,7 +74,7 @@ def test_request_connection_is_closed_after_request(app: Flask) -> None:
     with app.app_context():
         conn = db.get_db()
         assert db.get_db() is conn
-        assert conn.execute(text("SELECT count(*) FROM items")).scalar() == 0
+        assert conn.execute(text("SELECT count(*) FROM buckets")).scalar() == 0
     assert conn.closed
 
 
