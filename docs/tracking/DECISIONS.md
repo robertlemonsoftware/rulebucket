@@ -148,3 +148,23 @@ Status key: open | answered | superseded
 - AI recommendation: A, as Rob asked ("a bucket setting that allows toggling the types").
 - Decision: **A.** Stored as `buckets.kinds` (comma-separated, migration 0003).
 - Decided on: 2026-11-24
+
+### D-010: Players edit their own slips and keep a saved list
+- Status: answered
+- Raised: 2026-11-24 by Rob
+- Blocking: no
+- Context: Rob asked for a "My slips" button that opens a modal to edit or delete what a
+  player put in, and an optional saved list to reuse slips in later buckets. Players may
+  be guests, who have no account to keep a list on.
+- Options: A) edit and take back only while a slip is still in a live bucket (drawn slips
+  and ended buckets stay as they were; edits allowed while the host has paused new slips;
+  a turned-off kind may be kept but not chosen). Saved list: signed-in players keep it on
+  their account (`saved_slips`, keyed by `sub`, 200 max, same text saved again moves to
+  the top); guests keep it in their browser's localStorage (`rb-saved`), on that device
+  only B) saved list for signed-in players only C) also let drawn slips be edited
+- AI recommendation: A. Most players join by QR as guests, so a device-only list still
+  helps them; nothing about a guest's list reaches the server. Sign-in is not offered on
+  the phone page because signing in mid-game could drop the player's seat; merging a
+  guest's list into an account on sign-in is R-005.
+- Decision: **A.** Guests keep their saved list on their device.
+- Decided on: 2026-11-24
