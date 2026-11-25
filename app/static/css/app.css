@@ -330,7 +330,6 @@ body.is-fullscreen .stage { min-height: calc(100vh - 48px); }
 .slip-input.is-emptied { color: transparent; }
 .drop-btn { min-height: 56px; font-size: 17px; filter: drop-shadow(0 0 16px rgb(var(--c) / .35)); }
 .play__bucket { display: grid; justify-items: center; gap: var(--space-2); text-align: center; padding-top: var(--space-2); }
-.play__leave { justify-self: center; }
 .paper-slip {
   position: absolute; display: flex; flex-direction: column; gap: 6px; padding: 12px 14px;
   overflow: hidden; color: var(--text); font-size: 17px; line-height: 1.35;
@@ -352,3 +351,31 @@ body.is-fullscreen .stage { min-height: calc(100vh - 48px); }
 /* --- manage: kinds checkboxes ------------------------------------------------------- */
 .rb-kinds { border: 0; padding: 0; min-width: 0; display: grid; gap: var(--space-2); }
 .rb-kinds legend { margin-bottom: var(--space-2); }
+
+/* --- phone: saving, "My slips" and the saved list (D-010) --------------------------- */
+.slip-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.play__actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--space-3); }
+.rb-sheet { display: grid; gap: var(--space-4); }
+.rb-sheet__hint { font-size: var(--text-sm); }
+.rb-sheet .slip-input { min-height: 104px; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.sheet-foot { display: flex; justify-content: flex-end; }
+.pick-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); max-height: 52vh; overflow-y: auto; overscroll-behavior: contain; }
+.pick-list li { display: flex; gap: var(--space-2); align-items: stretch; }
+.pick {
+  flex: 1; min-width: 0; min-height: 48px; display: grid; gap: 4px; justify-items: start; padding: 10px 12px;
+  text-align: left; color: var(--text); font: inherit; cursor: pointer;
+  background: color-mix(in srgb, var(--kc) 6%, var(--surface-2));
+  border: 1px solid var(--border); border-left: 3px solid var(--kc);
+}
+.pick:hover { border-color: color-mix(in srgb, var(--kc) 60%, transparent); border-left-color: var(--kc); }
+.pick:focus-visible { outline: 2px solid var(--info); outline-offset: 2px; }
+.pick.is-out { opacity: .6; }
+.pick__body { overflow-wrap: anywhere; line-height: 1.35; }
+.pick__state { font-size: var(--text-xs); color: var(--text-muted); }
+.is-flash { animation: rb-flash .9s ease-out; }
+@keyframes rb-flash {
+  0% { box-shadow: 0 0 0 2px var(--kc, var(--accent)), 0 0 26px color-mix(in srgb, var(--kc, var(--accent)) 55%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .is-flash { animation: none; } }

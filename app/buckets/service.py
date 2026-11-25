@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy import Connection, Row, RowMapping, delete, func, insert, select, update
 
 from app.db import transaction
-from app.models import buckets, draws, players, slips
+from app.models import buckets, draws, players, saved_slips, slips
 
 # --- limits (D-005) --------------------------------------------------------------------
 
@@ -36,6 +36,7 @@ SUBMIT_COOLDOWN = timedelta(seconds=2)
 BUCKET_TTL = timedelta(hours=24)
 ARRIVALS_MAX = 12  # new slips sent to the host screen per poll
 ROSTER_MAX = 40  # nicknames sent to the host screen
+SAVED_MAX = 200  # saved slips per user (D-010)
 
 # Kinds of slip, in display order. Tag colors come from the `ui.tag` statuses.
 KINDS: dict[str, str] = {
@@ -668,3 +669,129 @@ def player_feed(conn: Connection, bucket: Bucket, player_id: int) -> dict[str, A
         "mine": int(mine or 0),
         "current": current_draw(conn, bucket),
     }
+
+
+# --- a player's own slips (D-010) ------------------------------------------------------
+
+
+class EditResult(StrEnum):
+    OK = "ok"
+    CLOSED = "closed"  # the bucket has ended
+    GONE = "gone"  # not this player's, or already deleted
+    DRAWN = "drawn"  # out of the bucket: drawn slips stay as they were
+    KIND_OFF = "kind_off"
+
+
+def list_own_slips(conn: Connection, bucket: Bucket, player_id: int) -> list[dict[str, Any]]:
+    """Everything this player wrote in `bucket`, newest first. Sent only to that player."""
+    rows = conn.execute(
+        select(slips.c.id, slips.c.kind, slips.c.body, slips.c.state)
+        .where(slips.c.bucket_id == bucket.id, slips.c.player_id == player_id)
+        .order_by(slips.c.id.desc())
+    ).all()
+    return [
+        {
+            "id": r.id,
+            "kind": r.kind,
+            "kind_label": KINDS.get(r.kind, "Other"),
+            "body": r.body,
+            "in": r.state == "in",
+        }
+        for r in rows
+    ]
+
+
+def _own_slip_in(
+    conn: Connection, bucket: Bucket, player_id: int, slip_id: int
+) -> tuple[EditResult, Bucket | None, Any]:
+    fresh = get_bucket_by_id(conn, bucket.id)
+    if fresh is None or not fresh.is_live:
+        return EditResult.CLOSED, None, None
+    row = conn.execute(
+        select(slips.c.kind, slips.c.state).where(
+            slips.c.id == slip_id,
+            slips.c.bucket_id == bucket.id,
+            slips.c.player_id == player_id,
+        )
+    ).one_or_none()
+    if row is None:
+        return EditResult.GONE, None, None
+    if row.state != "in":
+        return EditResult.DRAWN, None, None
+    return EditResult.OK, fresh, row
+
+
+def edit_own_slip(
+    conn: Connection, bucket: Bucket, player_id: int, slip_id: int, kind: str, body: str
+) -> EditResult:
+    """Change a slip the player wrote, while it is still in the bucket. Allowed while the
+    host has paused new slips; a kind the host turned off may only be kept, not chosen."""
+    with transaction(conn):
+        result, fresh, row = _own_slip_in(conn, bucket, player_id, slip_id)
+        if result is not EditResult.OK or fresh is None or row is None:
+            return result
+        if kind != row.kind and kind not in fresh.kinds:
+            return EditResult.KIND_OFF
+        conn.execute(update(slips).where(slips.c.id == slip_id).values(kind=kind, body=body))
+        _bump(conn, bucket.id)
+    return EditResult.OK
+
+
+def delete_own_slip(conn: Connection, bucket: Bucket, player_id: int, slip_id: int) -> EditResult:
+    """Take back a slip the player wrote, while it is still in the bucket."""
+    with transaction(conn):
+        result, _fresh, _row = _own_slip_in(conn, bucket, player_id, slip_id)
+        if result is not EditResult.OK:
+            return result
+        conn.execute(delete(slips).where(slips.c.id == slip_id))
+        _bump(conn, bucket.id)
+    return EditResult.OK
+
+
+# --- saved slips: a signed-in user's list to reuse in later buckets (D-010) -------------
+
+
+class SaveResult(StrEnum):
+    OK = "ok"
+    FULL = "full"
+
+
+def list_saved(conn: Connection, sub: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        select(saved_slips.c.id, saved_slips.c.kind, saved_slips.c.body)
+        .where(saved_slips.c.sub == sub)
+        .order_by(saved_slips.c.saved_at.desc(), saved_slips.c.id.desc())
+    ).all()
+    return [
+        {"id": r.id, "kind": r.kind, "kind_label": KINDS.get(r.kind, "Other"), "body": r.body}
+        for r in rows
+    ]
+
+
+def save_slip(conn: Connection, sub: str, kind: str, body: str) -> SaveResult:
+    """Add to the user's saved list. Saving the same text again moves it to the top and
+    takes the new kind instead of making a copy."""
+    with transaction(conn):
+        stamp = iso(now())
+        moved = conn.execute(
+            update(saved_slips)
+            .where(saved_slips.c.sub == sub, saved_slips.c.body == body)
+            .values(kind=kind, saved_at=stamp)
+        ).rowcount
+        if moved:
+            return SaveResult.OK
+        total = conn.scalar(
+            select(func.count()).select_from(saved_slips).where(saved_slips.c.sub == sub)
+        )
+        if int(total or 0) >= SAVED_MAX:
+            return SaveResult.FULL
+        conn.execute(insert(saved_slips).values(sub=sub, kind=kind, body=body, saved_at=stamp))
+    return SaveResult.OK
+
+
+def delete_saved(conn: Connection, sub: str, saved_id: int) -> bool:
+    with transaction(conn):
+        done = conn.execute(
+            delete(saved_slips).where(saved_slips.c.id == saved_id, saved_slips.c.sub == sub)
+        ).rowcount
+    return bool(done)

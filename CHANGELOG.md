@@ -18,3 +18,8 @@
 - Dark theme by default (D-008), unless the visitor picked light with the theme button.
 - Hosts choose which kinds of slip players can add (Manage, D-009); phones update live.
   Migration 0003 adds `buckets.kinds`.
+- Phones get a "My slips" button: a sheet lists everything the player added, and slips
+  still in the bucket can be changed or taken back (D-010).
+- Saved slips: "Also save to my list" when dropping a slip in, and "From my list" to reuse
+  one. Signed-in players keep the list on their account (migration 0004 adds
+  `saved_slips`); guests keep it in the browser on that device (D-010).

@@ -64,3 +64,11 @@ Status key: idea | planned | in-progress | done
 - Description: Optional drum roll on draw and a "plink" when a slip lands, muted by default,
   toggled on the stage.
 - Acceptance criteria: no sound until the host turns it on; respects reduced motion.
+
+### R-005: Move a guest's saved slips to their account on sign-in
+- Status: idea
+- Priority: P3
+- Area: ui
+- Description: Guests keep saved slips in the browser (D-010). After signing in, offer to
+  copy them to the account list so they follow the player to other devices.
+- Acceptance criteria: one tap copies them; duplicates merge; the browser copy is cleared.

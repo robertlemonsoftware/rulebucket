@@ -54,7 +54,8 @@ pre_commit install`) runs ruff and file hygiene on commit; mypy and pytest run i
   `nonce="{{ csp_nonce() }}"` and no inline styles (CSP, P:D-031).
 - Slip text is secret until drawn: never send `slips.body` to the host screen's state
   endpoint or any page other than `/buckets/<code>/manage` and a draw
-  (`tests/test_buckets.py::test_stage_state_never_sends_undrawn_text`).
+  (`tests/test_buckets.py::test_stage_state_never_sends_undrawn_text`). The one exception
+  is a player's own slips, sent only to that player (`/p/<code>/mine`, D-010).
 - Animations live in `app/static/js/` and `app.css`; every one must check `RB.reduced`
   and set user text with `textContent` only.
 - Deploy files in `deploy/` are stubs pending P:D-005; don't wire them up.

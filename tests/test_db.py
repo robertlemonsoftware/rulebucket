@@ -13,7 +13,7 @@ from app.models import buckets
 def test_migrate_empty_database(tmp_path: Path) -> None:
     path = tmp_path / "fresh.db"
     db.upgrade(path, quiet=True)
-    assert db.current_revision(path) == "0003"
+    assert db.current_revision(path) == "0004"
     engine = db.make_engine(path, pooled=False)
     try:
         insp = inspect(engine)
@@ -30,16 +30,16 @@ def test_migrate_twice_is_a_no_op(tmp_path: Path) -> None:
     path = tmp_path / "again.db"
     db.upgrade(path, quiet=True)
     db.upgrade(path, quiet=True)
-    assert db.current_revision(path) == "0003"
+    assert db.current_revision(path) == "0004"
 
 
 def test_migrate_command(app: Flask, tmp_path: Path) -> None:
     app.config["DATABASE_PATH"] = str(tmp_path / "cli.db")  # the fixture's is migrated
     result = app.test_cli_runner().invoke(args=["migrate"])
     assert result.exit_code == 0, result.output
-    assert "-> 0003" in result.output
+    assert "-> 0004" in result.output
     again = app.test_cli_runner().invoke(args=["migrate"])
-    assert "up to date (revision 0003)" in again.output
+    assert "up to date (revision 0004)" in again.output
 
 
 def test_every_connection_has_pragmas(tmp_path: Path) -> None:

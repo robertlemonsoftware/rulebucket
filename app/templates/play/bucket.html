@@ -6,7 +6,11 @@
 {% block content %}
 <section class="play-narrow play" data-play
   data-feed-url="{{ url_for('play.feed', code=bucket.code) }}"
-  data-rev="{{ feed.rev }}">
+  data-rev="{{ feed.rev }}"
+  data-mine-url="{{ url_for('play.my_slips', code=bucket.code) }}"
+  data-slip-url="{{ url_for('play.add_slip', code=bucket.code) }}"
+  data-saved-max="{{ saved_max }}" data-body-max="{{ body_max }}"
+  {%- if signed_in %} data-saved-url="{{ url_for('play.saved') }}"{% endif %}>
   <script type="application/json" id="play-feed" nonce="{{ csp_nonce() }}">{{ feed|tojson }}</script>
 
   <header class="play__head">
@@ -43,6 +47,10 @@
         placeholder="Anyone wearing red sings the next round" aria-describedby="f-body-hint" data-slip-body></textarea>
       <span class="field__hint" id="f-body-hint"><span class="mono" data-chars>0</span>/{{ body_max }} · stays secret until drawn{% if not bucket.show_authors %}, and anonymous{% endif %}</span>
     </div>
+    <div class="slip-tools">
+      {{ ui.checkbox("save", "Also save to my list") }}
+      <button class="btn btn--ghost btn--sm" type="button" data-open-saved hidden>{{ ui.icon("bookmark") }}From my list</button>
+    </div>
     <p class="alert alert--warning" data-closed{% if feed.open %} hidden{% endif %}><b data-closed-text>{% if feed.status != "live" %}This bucket has ended.{% else %}The host paused new slips.{% endif %}</b></p>
     <button class="btn btn--primary btn--block drop-btn" type="submit" data-drop{% if not feed.open %} disabled{% endif %}>{{ ui.icon("send") }}Drop it in the bucket</button>
   </form>
@@ -52,10 +60,56 @@
     <p class="muted">You've added <span class="mono" data-mine>{{ feed.mine }}</span>.</p>
   </div>
 
-  <form class="inline-form play__leave" method="post" action="{{ url_for('play.leave', code=bucket.code) }}">
-    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    {{ ui.button("Leave this bucket", "ghost", type="submit") }}
-  </form>
+  <div class="play__actions">
+    <button class="btn" type="button" data-open-mine hidden>{{ ui.icon("pencil") }}My slips (<span class="mono" data-mine-count>{{ feed.mine }}</span>)</button>
+    <form class="inline-form" method="post" action="{{ url_for('play.leave', code=bucket.code) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {{ ui.button("Leave this bucket", "ghost", type="submit") }}
+    </form>
+  </div>
+
+  {#- Your own slips: edit or take back while they're still in the bucket (D-010). #}
+  {% call ui.sheet("mine-sheet", "Your slips") %}
+  <div class="rb-sheet" data-mine-sheet>
+    <p class="alert" data-sheet-msg hidden></p>
+    <div class="stack" data-mine-view>
+      <p class="muted rb-sheet__hint">Tap one that's still in the bucket to change it or take it back.</p>
+      <p class="muted" data-mine-empty hidden>You haven't added any slips yet.</p>
+      <ul class="pick-list" data-mine-list></ul>
+    </div>
+    <form class="stack" data-edit-form hidden>
+      <fieldset class="kinds">
+        <legend class="eyebrow">Kind</legend>
+        {% for key, label in kinds.items() %}
+        <label class="kind-chip kind-chip--{{ key }}" data-kind-chip="{{ key }}"><input type="radio" name="kind" value="{{ key }}"><span>{{ label }}</span></label>
+        {% endfor %}
+      </fieldset>
+      <div class="field">
+        <label for="f-edit-body">Slip</label>
+        <textarea class="input slip-input" id="f-edit-body" name="body" rows="3" required maxlength="{{ body_max }}" aria-describedby="f-edit-hint" data-edit-body></textarea>
+        <span class="field__hint" id="f-edit-hint" data-edit-hint><span class="mono" data-edit-chars>0</span>/{{ body_max }}</span>
+      </div>
+      <div class="sheet-actions">
+        <button class="btn btn--primary" type="submit" data-edit-save>Save changes</button>
+        <button class="btn" type="button" data-edit-keep>{{ ui.icon("bookmark") }}Save to my list</button>
+        <button class="btn btn--danger" type="button" data-edit-delete>Take it back</button>
+        <button class="btn btn--ghost" type="button" data-edit-back>{{ ui.icon("back") }}Back</button>
+      </div>
+    </form>
+    <div class="sheet-foot"><button class="btn btn--ghost" type="button" data-close-sheet>Done</button></div>
+  </div>
+  {% endcall %}
+
+  {#- Saved slips to reuse: on the account when signed in, else on this device (D-010). #}
+  {% call ui.sheet("saved-sheet", "Your saved slips") %}
+  <div class="rb-sheet" data-saved-sheet>
+    <p class="alert" data-sheet-msg hidden></p>
+    <p class="muted rb-sheet__hint">{% if signed_in %}Kept with your account for any bucket.{% else %}Kept on this device only.{% endif %} Tap one to use it.</p>
+    <p class="muted" data-saved-empty hidden>Nothing saved yet. Tick "Also save to my list" when you drop a slip in.</p>
+    <ul class="pick-list" data-saved-list></ul>
+    <div class="sheet-foot"><button class="btn btn--ghost" type="button" data-close-sheet>Done</button></div>
+  </div>
+  {% endcall %}
 
   <div class="fx-layer" data-fx aria-hidden="true"></div>
   <div class="toast-slot" data-toast-slot></div>

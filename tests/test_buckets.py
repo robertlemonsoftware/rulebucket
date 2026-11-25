@@ -564,3 +564,152 @@ def test_phone_defaults_to_first_enabled_kind(
     client.post(f"/buckets/{code}/settings", data={"title": "Party", "kinds": ["question"]})
     html = _join(app, code).get(f"/p/{code}").get_data(as_text=True)
     assert 'value="question" checked' in html
+
+
+# --- a player's own slips: edit and take back (D-010) ------------------------------------
+
+
+def test_player_edits_and_takes_back_own_slips(conn: Connection) -> None:
+    b = _bucket(conn)
+    me, other = _player(conn, b), _player(conn, b, "Sam")
+    mine = _slip(conn, b, me, "old text")
+    theirs = _slip(conn, b, other, "not yours")
+    rev = _fresh(conn, b).rev
+
+    assert svc.edit_own_slip(conn, b, me.id, mine, "dare", "new text") is svc.EditResult.OK
+    assert _fresh(conn, b).rev > rev
+    assert svc.list_own_slips(conn, b, me.id) == [
+        {"id": mine, "kind": "dare", "kind_label": "Dare", "body": "new text", "in": True}
+    ]
+    assert svc.edit_own_slip(conn, b, me.id, theirs, "rule", "x") is svc.EditResult.GONE
+    assert svc.delete_own_slip(conn, b, me.id, theirs) is svc.EditResult.GONE
+
+    svc.set_accepting(conn, _fresh(conn, b), False)  # paused: changes still allowed
+    assert svc.edit_own_slip(conn, b, me.id, mine, "dare", "paused edit") is svc.EditResult.OK
+    assert svc.delete_own_slip(conn, b, me.id, mine) is svc.EditResult.OK
+    assert svc.list_own_slips(conn, b, me.id) == []
+    assert svc.delete_own_slip(conn, b, me.id, mine) is svc.EditResult.GONE
+
+
+def test_drawn_slips_and_ended_buckets_stay_as_they_are(conn: Connection) -> None:
+    b = _bucket(conn)
+    me = _player(conn, b)
+    drawn = _slip(conn, b, me, "drawn one")
+    assert svc.draw(conn, _fresh(conn, b)) is not None
+    assert svc.edit_own_slip(conn, b, me.id, drawn, "rule", "x") is svc.EditResult.DRAWN
+    assert svc.delete_own_slip(conn, b, me.id, drawn) is svc.EditResult.DRAWN
+    assert svc.list_own_slips(conn, b, me.id)[0]["in"] is False
+
+    kept = _slip(conn, b, me, "still in")
+    svc.update_settings(
+        conn,
+        _fresh(conn, b),
+        title=b.title,
+        accepting=True,
+        replace_draws=False,
+        show_authors=False,
+        kinds=["rule"],
+    )
+    assert svc.edit_own_slip(conn, b, me.id, kept, "dare", "x") is svc.EditResult.KIND_OFF
+    svc.end_bucket(conn, _fresh(conn, b))
+    assert svc.edit_own_slip(conn, b, me.id, kept, "rule", "x") is svc.EditResult.CLOSED
+
+
+def test_my_slips_routes(app: Flask, client: FlaskClient, portal: FakePortal) -> None:
+    code = _host(client, portal)
+    me, other = _join(app, code), _join(app, code, "Sam")
+    assert (
+        me.post(f"/p/{code}/slips", data={"kind": "rule", "body": "mine"}, headers=JSON).status_code
+        == 200
+    )
+    other.post(f"/p/{code}/slips", data={"kind": "dare", "body": "theirs"}, headers=JSON)
+
+    got = me.get(f"/p/{code}/mine").get_json()
+    assert [s["body"] for s in got["slips"]] == ["mine"]  # never another player's text
+    assert got["live"] is True and got["feed"]["mine"] == 1
+    sid = got["slips"][0]["id"]
+
+    edited = me.post(f"/p/{code}/slips/{sid}", data={"kind": "question", "body": " changed "})
+    assert edited.status_code == 200
+    assert edited.get_json()["slips"][0] == {
+        "id": sid,
+        "kind": "question",
+        "kind_label": "Question",
+        "body": "changed",
+        "in": True,
+    }
+    assert me.post(f"/p/{code}/slips/{sid}", data={"kind": "rule", "body": ""}).status_code == 400
+    taken = other.post(f"/p/{code}/slips/{sid}/delete")
+    assert taken.status_code == 409 and taken.get_json()["reason"] == "gone"
+
+    gone = me.post(f"/p/{code}/slips/{sid}/delete").get_json()
+    assert gone["slips"] == [] and gone["feed"]["in_count"] == 1
+
+    stranger = app.test_client()
+    assert stranger.get(f"/p/{code}/mine").status_code == 403
+    assert stranger.post(f"/p/{code}/slips/{sid}/delete").status_code == 403
+
+
+def test_play_page_has_my_slips_and_saved_sheets(
+    app: Flask, client: FlaskClient, portal: FakePortal
+) -> None:
+    code = _host(client, portal)
+    html = _join(app, code).get(f"/p/{code}").get_data(as_text=True)
+    assert 'id="mine-sheet"' in html and 'id="saved-sheet"' in html
+    assert "data-saved-url" not in html and "Kept on this device only." in html
+    client.post(f"/j/{code}", data={"nickname": "Host"})
+    signed = client.get(f"/p/{code}").get_data(as_text=True)
+    assert 'data-saved-url="/saved"' in signed and "Kept with your account" in signed
+
+
+# --- saved slips (D-010) -------------------------------------------------------------------
+
+
+def test_saved_list_dedupes_and_caps(conn: Connection, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(svc, "SAVED_MAX", 2)
+    assert svc.save_slip(conn, "usr_a", "rule", "one") is svc.SaveResult.OK
+    assert svc.save_slip(conn, "usr_a", "dare", "two") is svc.SaveResult.OK
+    assert svc.save_slip(conn, "usr_a", "question", "one") is svc.SaveResult.OK  # moves up
+    assert [(s["kind"], s["body"]) for s in svc.list_saved(conn, "usr_a")] == [
+        ("question", "one"),
+        ("dare", "two"),
+    ]
+    assert svc.save_slip(conn, "usr_a", "rule", "three") is svc.SaveResult.FULL
+    assert svc.list_saved(conn, "usr_b") == []
+    first = svc.list_saved(conn, "usr_a")[0]["id"]
+    assert svc.delete_saved(conn, "usr_b", first) is False  # not theirs
+    assert svc.delete_saved(conn, "usr_a", first) is True
+
+
+def test_saved_routes_need_sign_in(app: Flask, client: FlaskClient, portal: FakePortal) -> None:
+    guest = app.test_client()
+    assert guest.post("/saved", data={"kind": "rule", "body": "x"}).status_code == 401
+    assert guest.get("/saved").status_code in (302, 401)
+
+    code = _host(client, portal)
+    saved = client.post("/saved", data={"kind": "dare", "body": "keep me"}).get_json()["saved"]
+    assert [s["body"] for s in saved] == ["keep me"]
+    assert client.post("/saved", data={"kind": "nope", "body": "x"}).status_code == 400
+
+    client.post(f"/j/{code}", data={"nickname": "Host"})
+    resp = client.post(
+        f"/p/{code}/slips",
+        data={"kind": "rule", "body": "drop and keep", "save": "1"},
+        headers=JSON,
+    )
+    assert resp.get_json()["saved"] is True
+    bodies = [s["body"] for s in client.get("/saved").get_json()["saved"]]
+    assert bodies == ["drop and keep", "keep me"]
+    assert (
+        client.post(f"/saved/{saved[0]['id']}/delete").get_json()["saved"][0]["body"]
+        == "drop and keep"
+    )
+
+    # A guest's "save" tick is the browser's job: nothing lands in the table.
+    g = _join(app, code, "Guest")
+    assert (
+        g.post(
+            f"/p/{code}/slips", data={"kind": "rule", "body": "g", "save": "1"}, headers=JSON
+        ).get_json()["saved"]
+        is None
+    )

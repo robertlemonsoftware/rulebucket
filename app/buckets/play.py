@@ -20,7 +20,7 @@ from flask import (
 from flask.typing import ResponseReturnValue
 from sqlalchemy import Row
 
-from app.auth.guards import current_user, public
+from app.auth.guards import current_user, login_required, public
 from app.buckets import players as seats
 from app.buckets import service as svc
 from app.db import get_db
@@ -34,6 +34,14 @@ ADD_MESSAGES = {
     svc.AddResult.TOO_FAST: "Easy there. Wait a moment before the next one.",
     svc.AddResult.KIND_OFF: "The host turned that kind of slip off. Pick another.",
 }
+
+EDIT_MESSAGES = {
+    svc.EditResult.CLOSED: "This bucket has ended.",
+    svc.EditResult.GONE: "That slip isn't in the bucket any more.",
+    svc.EditResult.DRAWN: "That slip has been drawn, so it can't change now.",
+    svc.EditResult.KIND_OFF: "The host turned that kind of slip off. Pick another.",
+}
+SAVED_FULL = f"Your saved list is full ({svc.SAVED_MAX}). Delete some to save more."
 
 
 def _not_in(found: svc.Bucket) -> ResponseReturnValue:
@@ -163,6 +171,8 @@ def bucket(code: str) -> ResponseReturnValue:
         kind_tags=svc.KIND_TAGS,
         default_kind=svc.DEFAULT_KIND if svc.DEFAULT_KIND in found.kinds else found.kinds[0],
         body_max=svc.BODY_MAX,
+        signed_in=current_user() is not None,
+        saved_max=svc.SAVED_MAX,
     )
 
 
@@ -198,16 +208,23 @@ def add_slip(code: str) -> ResponseReturnValue:
             return _no_store({"error": message, "reason": result.value}, 409)
         flash(message, "warning")
         return back
+    saved = None
+    user = current_user()
+    if user is not None and request.form.get("save"):
+        saved = svc.save_slip(get_db(), user.sub, kind, body) is svc.SaveResult.OK
     if as_json:
         fresh = svc.get_bucket_by_id(get_db(), found.id) or found
         return _no_store(
             {
                 "ok": True,
                 "kind_label": svc.KINDS[kind],
+                "saved": saved,
                 "feed": svc.player_feed(get_db(), fresh, player.id),
             }
         )
     flash(f"{svc.KINDS[kind]} added to the bucket.", "success")
+    if saved is False:
+        flash(SAVED_FULL, "warning")
     return back
 
 
@@ -237,3 +254,103 @@ def leave(code: str) -> ResponseReturnValue:
     seats.forget(found.code)
     flash(f"You left {found.title}. Your slips stay in the bucket.", "info")
     return redirect(url_for("play.enter_code"), 303)
+
+
+# --- a player's own slips: list, edit, take back (D-010). JSON only: the page's
+# "My slips" sheet needs JS, and so does nothing else here.
+
+
+def _mine(found: svc.Bucket, player: Row[Any]) -> ResponseReturnValue:
+    conn = get_db()
+    fresh = svc.get_bucket_by_id(conn, found.id) or found
+    return _no_store(
+        {
+            "ok": True,
+            "live": fresh.is_live,
+            "slips": svc.list_own_slips(conn, fresh, player.id),
+            "feed": svc.player_feed(conn, fresh, player.id),
+        }
+    )
+
+
+def _edit_done(found: svc.Bucket, player: Row[Any], result: svc.EditResult) -> ResponseReturnValue:
+    if result is not svc.EditResult.OK:
+        return _no_store({"error": EDIT_MESSAGES[result], "reason": result.value}, 409)
+    return _mine(found, player)
+
+
+@bp.get("/p/<code>/mine")
+@public
+def my_slips(code: str) -> ResponseReturnValue:
+    found = _bucket_or_404(code)
+    player = _seat(found)
+    if player is None:
+        return _not_in(found)
+    return _mine(found, player)
+
+
+@bp.post("/p/<code>/slips/<int:slip_id>")
+@public
+def edit_slip(code: str, slip_id: int) -> ResponseReturnValue:
+    found = _bucket_or_404(code)
+    player = _seat(found)
+    if player is None:
+        return _not_in(found)
+    kind = svc.clean_kind(request.form.get("kind"))
+    body = svc.clean_body(request.form.get("body", ""))
+    if kind is None or body is None:
+        return _no_store({"error": f"Write something of 1 to {svc.BODY_MAX} characters."}, 400)
+    return _edit_done(
+        found, player, svc.edit_own_slip(get_db(), found, player.id, slip_id, kind, body)
+    )
+
+
+@bp.post("/p/<code>/slips/<int:slip_id>/delete")
+@public
+def delete_slip(code: str, slip_id: int) -> ResponseReturnValue:
+    found = _bucket_or_404(code)
+    player = _seat(found)
+    if player is None:
+        return _not_in(found)
+    return _edit_done(found, player, svc.delete_own_slip(get_db(), found, player.id, slip_id))
+
+
+# --- saved slips (D-010): signed-in users only; guests keep theirs in the browser. ----
+
+
+def _saved_list(sub: str) -> ResponseReturnValue:
+    return _no_store({"ok": True, "saved": svc.list_saved(get_db(), sub)})
+
+
+def _sub() -> str:
+    user = current_user()
+    if user is None:  # @login_required already refused this request
+        abort(401)
+    return user.sub
+
+
+@bp.get("/saved")
+@login_required
+def saved() -> ResponseReturnValue:
+    return _saved_list(_sub())
+
+
+@bp.post("/saved")
+@login_required
+def save() -> ResponseReturnValue:
+    sub = _sub()
+    kind = svc.clean_kind(request.form.get("kind"))
+    body = svc.clean_body(request.form.get("body", ""))
+    if kind is None or body is None:
+        return _no_store({"error": f"Write something of 1 to {svc.BODY_MAX} characters."}, 400)
+    if svc.save_slip(get_db(), sub, kind, body) is not svc.SaveResult.OK:
+        return _no_store({"error": SAVED_FULL, "reason": "full"}, 409)
+    return _saved_list(sub)
+
+
+@bp.post("/saved/<int:saved_id>/delete")
+@login_required
+def unsave(saved_id: int) -> ResponseReturnValue:
+    sub = _sub()
+    svc.delete_saved(get_db(), sub, saved_id)
+    return _saved_list(sub)

@@ -14,6 +14,7 @@ from sqlalchemy import (
     MetaData,
     Table,
     Text,
+    UniqueConstraint,
 )
 
 metadata = MetaData()
@@ -77,4 +78,18 @@ draws = Table(
     Column("slip_id", Integer, ForeignKey("slips.id", ondelete="CASCADE"), nullable=False),
     Column("drawn_at", Text, nullable=False),
     Index("ix_draws_bucket_id", "bucket_id"),
+)
+
+# A signed-in user's slips kept for later buckets (D-010). Guests keep theirs in the
+# browser instead, so every row here belongs to a portal `sub`.
+saved_slips = Table(
+    "saved_slips",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("sub", Text, nullable=False),
+    Column("kind", Text, nullable=False),
+    Column("body", Text, nullable=False),
+    Column("saved_at", Text, nullable=False),
+    UniqueConstraint("sub", "body", name="uq_saved_slips_sub_body"),
+    Index("ix_saved_slips_sub_saved_at", "sub", "saved_at"),
 )
