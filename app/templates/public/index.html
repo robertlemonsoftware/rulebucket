@@ -1,0 +1,19 @@
+{% extends "layout.html" %}
+{% import "ui/macros.html" as ui %}
+{#- Placeholder home page: replace it with your app's start page. -#}
+{% block content %}
+<section class="stack">
+  <h1 class="display">{{ app_title }}</h1>
+  {% set user = current_user() %}
+  {% if user %}
+    <p class="lead">Signed in as {{ user.name or user.email }}.</p>
+    {#- Example feature: delete this link with app/example/. -#}
+    {% if user.entitlements.get("example_feature") is sameas true %}
+    <div class="row">{{ ui.button("Example items", href=url_for("example.index")) }}</div>
+    {% endif %}
+  {% else %}
+    <p class="lead">Sign in with your RobLemon.net account to continue.</p>
+    <div class="row">{{ ui.button("Sign in", "primary", href=url_for("auth.login", next=request.path)) }}</div>
+  {% endif %}
+</section>
+{% endblock %}

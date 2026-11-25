@@ -1,0 +1,5 @@
+/*
+ * App-specific styles. Tokens only (var(--...)); no hex values, no new fonts.
+ * Anything reusable by another app belongs in the design system (roblemon-ui, R-009),
+ * not here. Never edit static/ui/ (vendored, D-006).
+ */

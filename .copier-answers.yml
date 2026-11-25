@@ -1,0 +1,7 @@
+# Changes here will be overwritten by Copier; NEVER EDIT MANUALLY
+_commit: v0.2.1
+_src_path: ./roblemon-app-template
+accent: pink
+dev_port: 5003
+slug: rulebucket
+title: Rule Bucket

@@ -1,0 +1,7 @@
+# PENDING P:D-005 (hosting/proxy): stub for VPS + Caddy, not reviewed for production.
+# One block per app; the wildcard certificate for *.roblemon.net is set up once.
+#
+# app.roblemon.net {
+#     encode zstd gzip
+#     reverse_proxy 127.0.0.1:8001
+# }

@@ -1,0 +1,5 @@
+# Written by copier from your answers (P:D-026, P:D-028). Don't edit by hand:
+# change an answer with `copier update --vcs-ref=:current:`.
+slug = "rulebucket"
+title = "Rule Bucket"
+accent = "pink"

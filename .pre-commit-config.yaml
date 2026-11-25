@@ -1,0 +1,21 @@
+# Runs on `git commit` after `.venv\Scripts\python.exe -m pre_commit install`.
+# mypy and pytest are left to CI and the full check in AGENTS.md (they need the venv).
+# Keep the ruff rev equal to the ruff version in uv.lock.
+exclude: ^app/(vendor|static/ui|templates/ui)/  # vendored unchanged (P:D-006, P:D-027)
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-added-large-files
+      - id: detect-private-key
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.5
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format

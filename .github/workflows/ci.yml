@@ -1,0 +1,46 @@
+# Lint, type check, test, security scans (P:R-005). Same checks as AGENTS.md "full check".
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0  # copier (template render step) clones this repo locally
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - name: Install (fails if uv.lock is out of step with pyproject.toml)
+        run: uv sync --locked
+      - name: Ruff
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Mypy
+        run: uv run mypy
+      - name: Pytest
+        run: uv run pytest
+      - name: Bandit
+        run: uv run bandit -q -c pyproject.toml -r app
+      - name: pip-audit
+        run: uv run pip-audit
+      # Template repo only (a created app has no copier.yml): render a throwaway app
+      # from this commit and run its checks, so the rendered files are tested too.
+      - name: Render an app from the template and test it
+        if: hashFiles('copier.yml') != ''
+        run: |
+          uvx copier copy --defaults --vcs-ref HEAD -d slug=demo -d title=Demo -d dev_port=5001 -d accent=sky . "$RUNNER_TEMP/demo"
+          cd "$RUNNER_TEMP/demo"
+          uv sync --locked
+          uv run ruff check .
+          uv run mypy
+          uv run pytest

@@ -1,0 +1,205 @@
+{#- RobLemon UI macros v1, HUD-lite (P:D-033). Import with:
+      {% import "ui/macros.html" as ui %}
+    Styles: static/ui/components.css. Spec: roblemon-portal/docs/DESIGN_LANGUAGE.md;
+    visual reference: ui-direction.html.
+    Every macro escapes its arguments; never pass |safe user data. -#}
+
+{# Inline icon from the sprite in base.html: g grid, s sliders, t table, l layers, q search, p plus, b bell, theme, arrow, x, back, user; apps add their own in {% block icons %}. #}
+{% macro icon(name, label=None) -%}
+<svg class="icon"{% if label %} role="img" aria-label="{{ label }}"{% else %} aria-hidden="true"{% endif %}><use href="#i-{{ name }}"/></svg>
+{%- endmacro %}
+
+{# variant: default | primary | ghost | danger. Pass href to render a link. #}
+{% macro button(label, variant="default", type="button", href=None, icon_name=None, disabled=False, loading=False, attrs={}) -%}
+{%- set cls = "btn" ~ (" btn--" ~ variant if variant != "default" else "") ~ (" btn--loading" if loading else "") -%}
+{%- if href -%}
+<a class="{{ cls }}" href="{{ href }}"{% if disabled %} aria-disabled="true" tabindex="-1"{% endif %}{{ attrs|xmlattr }}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ label }}</a>
+{%- else -%}
+<button class="{{ cls }}" type="{{ type }}"{% if disabled %} disabled{% endif %}{% if loading %} aria-busy="true"{% endif %}{{ attrs|xmlattr }}>{% if icon_name %}{{ icon(icon_name) }}{% endif %}{{ label }}</button>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro icon_button(icon_name, label, attrs={}) -%}
+<button class="btn btn--icon" type="button" aria-label="{{ label }}" title="{{ label }}"{{ attrs|xmlattr }}>{{ icon(icon_name) }}</button>
+{%- endmacro %}
+
+{# Text input with label, optional hint and error message. #}
+{% macro input(name, label, value="", type="text", hint=None, error=None, required=False, autocomplete=None, placeholder=None, id=None) -%}
+{%- set field_id = id or "f-" ~ name -%}
+<div class="field{% if error %} field--error{% endif %}">
+  <label for="{{ field_id }}">{{ label }}</label>
+  <input class="input" id="{{ field_id }}" name="{{ name }}" type="{{ type }}" value="{{ value }}"
+    {%- if required %} required{% endif %}
+    {%- if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}
+    {%- if placeholder %} placeholder="{{ placeholder }}"{% endif %}
+    {%- if error %} aria-invalid="true" aria-describedby="{{ field_id }}-err"{% elif hint %} aria-describedby="{{ field_id }}-hint"{% endif %}>
+  {%- if error %}<span class="field__error" id="{{ field_id }}-err">{{ error }}</span>
+  {%- elif hint %}<span class="field__hint" id="{{ field_id }}-hint">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{# status: neutral | success | warning | danger | info #}
+{% macro pill(label, status="neutral") -%}
+<span class="pill{% if status != 'neutral' %} pill--{{ status }}{% endif %}">{{ label }}</span>
+{%- endmacro %}
+
+{# status: info | success | warning | danger. Say what happened and what to do next. #}
+{% macro alert(title, body=None, status="info") -%}
+<div class="alert alert--{{ status }}" role="{{ 'alert' if status == 'danger' else 'status' }}"><b>{{ title }}</b>{% if body %}<span>{{ body }}</span>{% endif %}</div>
+{%- endmacro %}
+
+{# Card container: {% call ui.card("Title") %}...{% endcall %} #}
+{% macro card(title=None) -%}
+<div class="card">{% if title %}<h3>{{ title }}</h3>{% endif %}{{ caller() if caller else "" }}</div>
+{%- endmacro %}
+
+{# App tile for the switcher and landing page.
+   state: open (public) | licensed | locked (show "Request access") #}
+{% macro tile(name, description, href, icon_name="g", state="open") -%}
+<a class="tile{% if state == 'locked' %} tile--locked{% endif %}" href="{{ href }}">
+  <span class="tile__icon">{{ icon(icon_name) }}</span>
+  <b>{{ name }}</b>
+  <p>{{ description }}</p>
+  {%- if state == "licensed" %}{{ pill("Licensed", "success") }}
+  {%- elif state == "locked" %}{{ pill("Request access", "info") }}
+  {%- else %}{{ pill("Free", "neutral") }}{% endif %}
+</a>
+{%- endmacro %}
+
+{# Empty state: say what to do next, with the button (DESIGN_LANGUAGE §4.9). #}
+{% macro empty_state(title, body, action_label=None, action_href=None, variant="primary") -%}
+<div class="empty"><h2>{{ title }}</h2><p>{{ body }}</p>{% if action_label %}{{ button(action_label, variant, href=action_href) }}{% endif %}</div>
+{%- endmacro %}
+
+{# Select. options: list of (value, label) pairs, or {group_label: [(value, label), ...]} for optgroups. #}
+{% macro select(name, label, options, value="", hint=None, error=None, required=False, placeholder=None, id=None) -%}
+{%- set field_id = id or "f-" ~ name -%}
+<div class="field{% if error %} field--error{% endif %}">
+  <label for="{{ field_id }}">{{ label }}</label>
+  <select class="input" id="{{ field_id }}" name="{{ name }}"{% if required %} required{% endif %}
+    {%- if error %} aria-invalid="true" aria-describedby="{{ field_id }}-err"{% elif hint %} aria-describedby="{{ field_id }}-hint"{% endif %}>
+    {%- if placeholder %}<option value="">{{ placeholder }}</option>{% endif %}
+    {%- if options is mapping %}
+      {%- for group, items in options.items() %}
+      <optgroup label="{{ group }}">{% for v, l in items %}<option value="{{ v }}"{% if v == value %} selected{% endif %}>{{ l }}</option>{% endfor %}</optgroup>
+      {%- endfor %}
+    {%- else %}
+      {%- for v, l in options %}<option value="{{ v }}"{% if v == value %} selected{% endif %}>{{ l }}</option>{% endfor %}
+    {%- endif %}
+  </select>
+  {%- if error %}<span class="field__error" id="{{ field_id }}-err">{{ error }}</span>
+  {%- elif hint %}<span class="field__hint" id="{{ field_id }}-hint">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro textarea(name, label, value="", hint=None, error=None, rows=3, required=False, id=None) -%}
+{%- set field_id = id or "f-" ~ name -%}
+<div class="field{% if error %} field--error{% endif %}">
+  <label for="{{ field_id }}">{{ label }}</label>
+  <textarea class="input" id="{{ field_id }}" name="{{ name }}" rows="{{ rows }}"{% if required %} required{% endif %}
+    {%- if error %} aria-invalid="true" aria-describedby="{{ field_id }}-err"{% elif hint %} aria-describedby="{{ field_id }}-hint"{% endif %}>{{ value }}</textarea>
+  {%- if error %}<span class="field__error" id="{{ field_id }}-err">{{ error }}</span>
+  {%- elif hint %}<span class="field__hint" id="{{ field_id }}-hint">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro checkbox(name, label, checked=False, value="1", required=False) -%}
+<label class="check"><input type="checkbox" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}{% if required %} required{% endif %}><span>{{ label }}</span></label>
+{%- endmacro %}
+
+{# Sub-navigation. items: list of (href, label, is_current). #}
+{% macro subnav(items, label="Section") -%}
+<nav class="subnav" aria-label="{{ label }}">{% for href, text, current in items %}<a href="{{ href }}"{% if current %} aria-current="page"{% endif %}>{{ text }}</a>{% endfor %}</nav>
+{%- endmacro %}
+
+{% macro stat(label, value, href=None) -%}
+{%- if href %}<a class="stat" href="{{ href }}">{% else %}<div class="stat">{% endif -%}
+<span class="stat__label">{{ label }}</span><span class="stat__value">{{ value }}</span>
+{%- if href %}</a>{% else %}</div>{% endif %}
+{%- endmacro %}
+
+{# Avatar image or initials. #}
+{% macro avatar(name, url=None, size="") -%}
+{%- if url %}<img class="avatar{% if size %} avatar--{{ size }}{% endif %}" src="{{ url }}" alt="" referrerpolicy="no-referrer">
+{%- else %}<span class="avatar{% if size %} avatar--{{ size }}{% endif %}" aria-hidden="true">{{ (((name or "?").split()|map("first")|join(""))[:2] or "?")|upper }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro user_cell(name, email, url=None, href=None) -%}
+<div class="user-cell">{{ avatar(name, url) }}<div>{% if href %}<a href="{{ href }}">{{ name }}</a>{% else %}{{ name }}{% endif %}<small>{{ email }}</small></div></div>
+{%- endmacro %}
+
+{# Flash messages from flask.flash(message, category) with category success|danger|info|warning. #}
+{% macro flashes() -%}
+{%- for category, message in get_flashed_messages(with_categories=True) %}
+{{ alert(message, status=category if category in ("success", "danger", "warning", "info") else "info") }}
+{%- endfor %}
+{%- endmacro %}
+
+{# --- HUD-lite patterns (P:D-033, DESIGN_LANGUAGE §5) --------------------------------- #}
+
+{# Bottom tab bar on phones, side nav from 720 px. Put it in {% block tabbar %}.
+   items: list of (href, label, icon_name, is_current). #}
+{% macro tabbar(items, label="Main") -%}
+<nav class="tabbar" aria-label="{{ label }}">
+  {%- for href, text, icon_name, current in items %}
+  <a class="tabbar__item" href="{{ href }}"{% if current %} aria-current="page"{% endif %}>{{ icon(icon_name) }}<span>{{ text }}</span></a>
+  {%- endfor %}
+</nav>
+{%- endmacro %}
+
+{# Command-bar search: ">" prompt, 16 px input, clear button, energy line on focus.
+   With action: a GET form. Without: a role="search" group your page script drives.
+   The clear button is type="reset" (form) or carries data-search-clear (no form). #}
+{% macro search(name, label, value="", placeholder=None, action=None, id=None, attrs={}) -%}
+{%- set field_id = id or "f-" ~ name -%}
+{%- if action %}<form class="search" role="search" method="get" action="{{ action }}">{% else %}<div class="search" role="search">{% endif %}
+  <label class="visually-hidden" for="{{ field_id }}">{{ label }}</label>
+  <span class="search__prompt" aria-hidden="true">&gt;</span>
+  <input class="search__input" id="{{ field_id }}" name="{{ name }}" type="search" value="{{ value }}" placeholder="{{ placeholder or label }}" autocomplete="off" spellcheck="false" enterkeyhint="search"{{ attrs|xmlattr }}>
+  <button class="btn btn--icon search__clear" type="{{ 'reset' if action else 'button' }}" aria-label="Clear search" data-search-clear>{{ icon("x") }}</button>
+{% if action %}</form>{% else %}</div>{% endif %}
+{%- endmacro %}
+
+{# text with the first case-insensitive match of query in <mark> (escaped). #}
+{% macro highlight(text, query) -%}
+{%- set q = (query or "")|trim -%}
+{%- set at = (text|lower).find(q|lower) if q else -1 -%}
+{%- if at >= 0 -%}{{ text[:at] }}<mark>{{ text[at:at + q|length] }}</mark>{{ text[at + q|length:] }}{%- else -%}{{ text }}{%- endif -%}
+{%- endmacro %}
+
+{# 48 px chamfered thumbnail; a placeholder when src is empty. Decorative (alt=""). #}
+{% macro thumb(src=None) -%}
+{%- if src %}<img class="thumb" src="{{ src }}" alt="" loading="lazy" decoding="async" width="48" height="48" referrerpolicy="no-referrer">
+{%- else %}<span class="thumb" aria-hidden="true"></span>{% endif %}
+{%- endmacro %}
+
+{# Skeleton rows shaped like a list-row, plus one status line for screen readers. #}
+{% macro skeleton_rows(count=6, label="Loading") -%}
+<p class="visually-hidden" role="status">{{ label }}</p>
+<ul class="list" aria-hidden="true">
+  {%- for _ in range(count) %}
+  <li class="list-row list-row--skeleton"><span class="sk thumb"></span><span class="list-row__main"><span class="sk sk--title"></span><span class="sk sk--sub"></span></span><span class="sk sk--end"></span></li>
+  {%- endfor %}
+</ul>
+{%- endmacro %}
+
+{# Small chip for an exception on a row. status: neutral | accent | success | warning | danger #}
+{% macro tag(label, status="neutral") -%}
+<span class="tag{% if status != 'neutral' %} tag--{{ status }}{% endif %}">{{ label }}</span>
+{%- endmacro %}
+
+{# Toast above the dock or tab bar; fades after 4 s. status: success | info | warning | danger #}
+{% macro toast(message, status="success") -%}
+<div class="toast toast--{{ status }}" role="status">{{ message }}</div>
+{%- endmacro %}
+
+{# The screen's one floating primary action, above the tab bar. #}
+{% macro fab(label, href, icon_name="p") -%}
+<a class="btn btn--primary fab" href="{{ href }}">{{ icon(icon_name) }}{{ label }}</a>
+{%- endmacro %}
+
+{# Bottom sheet: {% call ui.sheet("pick", "Add to playlist") %}...{% endcall %};
+   open it from page script with document.getElementById(id).showModal(). #}
+{% macro sheet(id, title) -%}
+<dialog class="sheet" id="{{ id }}" aria-labelledby="{{ id }}-title"><h2 class="sheet__title" id="{{ id }}-title">{{ title }}</h2>{{ caller() if caller else "" }}</dialog>
+{%- endmacro %}

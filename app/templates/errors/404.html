@@ -1,0 +1,5 @@
+{#- Design-system error page plus this app's header actions. -#}
+{% extends "ui/errors/404.html" %}
+{% block title %}{{ error_title }} · {{ app_title }}{% endblock %}
+{% block brand %}{{ app_title }}{% endblock %}
+{% block topbar_actions %}{% include "_account.html" %}{% endblock %}

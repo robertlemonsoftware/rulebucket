@@ -1,0 +1,15 @@
+{#- Header actions: link back to the portal, then the signed-in user and sign-out. -#}
+{%- import "ui/macros.html" as ui -%}
+{%- set user = current_user() -%}
+<a class="btn btn--ghost btn--sm hide-sm" href="{{ portal_url }}">RobLemon.net</a>
+{%- if user %}
+{{ ui.avatar(user.name or user.email) }}
+<span class="muted hide-sm">{{ user.name or user.email }}</span>
+<form class="inline-form" method="post" action="{{ url_for('auth.logout') }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {{ ui.button("Sign out", "ghost", type="submit") }}
+</form>
+{%- else %}
+{#- Not primary: the page keeps the one filled accent (P:D-033 §4.2). -#}
+{{ ui.button("Sign in", href=url_for("auth.login", next=request.path)) }}
+{%- endif %}

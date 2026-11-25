@@ -1,0 +1,148 @@
+/*
+ * RobLemon design tokens v1: HUD-lite (P:D-033, template v0.2.0)
+ *
+ * The ONLY place colors, fonts, cuts and spacing are defined. Every app uses these
+ * variables; a raw hex value or a new font in an app is a defect.
+ *
+ * Spec: roblemon-portal/docs/DESIGN_LANGUAGE.md §3; visual: ui-direction.html.
+ * Values match the landing page (portal static/landing/landing.css) where they overlap.
+ *
+ * Accent and status hues are RGB triplets so tints need no new hex values:
+ *   rgb(var(--c) / .1)            accent wash
+ *   rgb(var(--success-rgb) / .4)  status border
+ * The color names from v0 (--accent, --success, --info, ...) still resolve to colors,
+ * so existing templates and app.css keep working.
+ *
+ * The app's accent comes from <html data-accent="..."> (copier answer `accent`, which
+ * must match the app's landing tile). Light theme darkens it to 4.5:1 on white.
+ */
+
+:root {
+  /* color: dark (default) */
+  --bg: #02040b;
+  --surface-1: #0a1120;      /* bars, panels, search, tab bar */
+  --surface-2: #101a2e;      /* raised: focused input, pressed row, toast */
+  --border: #1a2740;         /* hairline dividers, panel borders */
+  --border-strong: #2a3a58;  /* input and chip borders */
+  --text: #e6f1ff;
+  --text-muted: #8090a8;     /* >= 5.6:1 on every surface */
+  --text-faint: #334155;     /* decoration only, never text */
+
+  --c: 56 189 248;           /* app accent triplet; default sky, set by data-accent */
+  --on-accent: #02040b;      /* text on accent fills */
+  --success-rgb: 52 211 153;
+  --warning-rgb: 251 191 36;
+  --danger-rgb: 251 113 133;
+
+  --accent: rgb(var(--c));   /* primary action, focus, active tab, search match, progress */
+  --accent-text: rgb(var(--c));
+  --info: rgb(var(--c));     /* also the focus ring: it follows the app */
+  --success: rgb(var(--success-rgb));
+  --warning: rgb(var(--warning-rgb));
+  --danger: rgb(var(--danger-rgb));
+  --scrim: rgb(2 4 11 / .8);
+  --shadow: 0 14px 40px rgb(0 0 0 / .35);
+  --glow: 0 0 8px;           /* box-shadow prefix for status dots: var(--glow) <color> */
+  --bar-bg: rgb(10 17 32 / .92);  /* --surface-1 at 92%: sticky top bar and tab bar */
+  --ambient: 1;              /* grid and glow behind the top bar; 0 in light theme */
+  color-scheme: dark;
+
+  /* type: one family to read, one for data (§3 Type) */
+  --font-ui: "Space Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --text-xs: 12px;           /* tags, tab labels */
+  --text-sm: 13px;           /* secondary: artist, hints, meta */
+  --text-md: 15px;           /* body, row title, button */
+  --text-input: 16px;        /* inputs: stops iOS zoom on focus */
+  --text-lg: 17px;           /* section heading */
+  --text-xl: 17px;           /* v0 name for section title */
+  --text-hero: 26px;         /* the screen's one bold value */
+  --text-2xl: 28px;
+  --text-display: 28px;      /* page title, one per page */
+  --leading: 1.5;
+
+  /* geometry: chamfer (two cut corners) replaces border-radius; grows with rank */
+  --cut-sm: 6px;             /* thumbnails, chips, tags */
+  --cut-md: 10px;            /* buttons, search bar, inputs */
+  --cut-lg: 16px;            /* panels */
+  /* v0 radius names, kept so old app.css still parses; there are no rounded boxes now */
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-pill: 0;
+
+  /* spacing (unchanged) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  /* controls */
+  --control-h: 44px;         /* 48px on phones */
+  --topbar-h: 56px;
+  --tabbar-h: 64px;          /* plus env(safe-area-inset-bottom) */
+  --content-max: 1120px;
+
+  /* motion: only in response to an action, or to show live state */
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 240ms;
+}
+
+/* App accents = landing tile colors (portal landing.css .mod--<name>). */
+[data-accent="sky"] { --c: 56 189 248; }
+[data-accent="rose"] { --c: 251 113 133; }
+[data-accent="emerald"] { --c: 52 211 153; }
+[data-accent="amber"] { --c: 251 191 36; }
+[data-accent="orange"] { --c: 251 146 60; }
+[data-accent="slate"] { --c: 226 232 240; }
+[data-accent="pink"] { --c: 244 114 182; }
+[data-accent="green"] { --c: 74 222 128; }
+[data-accent="yellow"] { --c: 250 204 21; }
+[data-accent="indigo"] { --c: 129 140 248; }
+[data-accent="cyan"] { --c: 34 211 238; }
+
+/* Light theme: for daylight and accessibility, not the identity. Same geometry and type;
+   no glows, grid or energy-line gradient; accents darkened to >= 4.5:1 on white. */
+[data-theme="light"] {
+  --bg: #f4f6fa;
+  --surface-1: #ffffff;
+  --surface-2: #eaeef5;
+  --border: #d5dce8;
+  --border-strong: #b4bfd1;
+  --text: #0b1220;
+  --text-muted: #4f5b70;
+  --text-faint: #c3cbd8;
+  --c: 3 105 161;
+  --on-accent: #ffffff;
+  --success-rgb: 4 120 87;
+  --warning-rgb: 161 98 7;
+  --danger-rgb: 190 18 60;
+  --scrim: rgb(11 18 32 / .45);
+  --shadow: 0 14px 40px rgb(11 18 32 / .1);
+  --glow: 0 0 0;
+  --bar-bg: rgb(255 255 255 / .92);
+  --ambient: 0;
+  color-scheme: light;
+}
+[data-theme="light"][data-accent="sky"] { --c: 3 105 161; }
+[data-theme="light"][data-accent="rose"] { --c: 190 18 60; }
+[data-theme="light"][data-accent="emerald"] { --c: 4 120 87; }
+[data-theme="light"][data-accent="amber"] { --c: 180 83 9; }
+[data-theme="light"][data-accent="orange"] { --c: 194 65 12; }
+[data-theme="light"][data-accent="slate"] { --c: 51 65 85; }
+[data-theme="light"][data-accent="pink"] { --c: 190 24 93; }
+[data-theme="light"][data-accent="green"] { --c: 21 128 61; }
+[data-theme="light"][data-accent="yellow"] { --c: 161 98 7; }
+[data-theme="light"][data-accent="indigo"] { --c: 67 56 202; }
+[data-theme="light"][data-accent="cyan"] { --c: 14 116 144; }
+
+@media (max-width: 719px) {
+  :root { --control-h: 48px; }
+}

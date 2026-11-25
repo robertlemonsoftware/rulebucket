@@ -1,0 +1,60 @@
+[project]
+name = "roblemon-app"
+version = "0.1.0"
+description = "RobLemon.net app template (copier, D-026)"
+requires-python = ">=3.13"
+dependencies = [
+    "flask>=3.1,<4",
+    "python-dotenv>=1.0,<2",
+    "requests>=2.32,<3",
+    "PyJWT[crypto]>=2.9,<3",
+    "SQLAlchemy>=2.0.36,<3",
+    "alembic>=1.14,<2",
+    "Flask-WTF>=1.2,<2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3,<10",  # 9.0.3+: PYSEC-2026-1845
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "types-requests>=2.32",
+    "pre-commit>=4.0",
+    "pip-audit>=2.7",
+    "bandit[toml]>=1.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+extend-exclude = ["app/vendor"]  # vendored unchanged (D-027)
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["app", "tests", "wsgi.py"]
+
+[tool.bandit]
+exclude_dirs = ["app/vendor", "tests", ".venv"]  # vendored unchanged (D-027)
+
+[[tool.mypy.overrides]]
+module = ["app.vendor.*"]  # vendored unchanged (D-027)
+ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = ["flask_wtf", "flask_wtf.*"]  # ships no type hints
+ignore_missing_imports = true

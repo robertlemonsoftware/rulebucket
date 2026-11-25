@@ -1,0 +1,5 @@
+{#- App layout: every app page extends this, not ui/base.html directly. -#}
+{% extends "ui/base.html" %}
+{% block title %}{% if page_title is defined %}{{ page_title }} · {% endif %}{{ app_title }}{% endblock %}
+{% block brand %}{{ app_title }}{% endblock %}
+{% block topbar_actions %}{% include "_account.html" %}{% endblock %}

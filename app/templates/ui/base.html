@@ -1,0 +1,71 @@
+{%- import "ui/macros.html" as ui -%}
+<!DOCTYPE html>
+<html lang="en" data-theme="dark" data-accent="{{ ui_accent|default('sky') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}RobLemon{% endblock %}</title>
+  <meta name="description" content="{% block description %}Projects by Rob Lemon, with one sign-in for every app.{% endblock %}">
+  <script src="{{ url_for('static', filename='ui/theme.js') }}"></script>
+  {#- R-011: self-host these fonts -#}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='ui/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='ui/components.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="i-g" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></symbol>
+    <symbol id="i-s" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></symbol>
+    <symbol id="i-t" viewBox="0 0 24 24"><path d="M4 6h16v12H4zM4 11h16M10 6v12"/></symbol>
+    <symbol id="i-l" viewBox="0 0 24 24"><path d="M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4"/></symbol>
+    <symbol id="i-q" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l4 4"/></symbol>
+    <symbol id="i-p" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-b" viewBox="0 0 24 24"><path d="M6 17v-6a6 6 0 0112 0v6l2 2H4zM10 21h4"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 000 16z" fill="currentColor"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0116 0"/></symbol>
+    {#- App icons: {% block icons %}<symbol id="i-..." viewBox="0 0 24 24">...</symbol>{% endblock %} -#}
+    {% block icons %}{% endblock %}
+  </defs></svg>
+
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  {% block topbar %}
+  <header class="topbar">
+    <div class="topbar__inner">
+      <a class="brand" href="{{ url_for('public.index') }}">
+        <span class="brand__mark" aria-hidden="true"></span>
+        {% block brand %}RobLemon{% endblock %}
+      </a>
+      <nav class="topbar__actions" aria-label="Account">
+        {% block topbar_actions %}{% endblock %}
+        {{ ui.icon_button("theme", "Switch theme", {"data-theme-toggle": ""}) }}
+      </nav>
+    </div>
+  </header>
+  {% endblock %}
+
+  <main id="main" class="page">
+    {% block content %}{% endblock %}
+  </main>
+
+  {#- Bottom tab bar on phones, side nav on desktop: {% block tabbar %}{{ ui.tabbar([...]) }}{% endblock %} -#}
+  {% block tabbar %}{% endblock %}
+
+  {% block footer %}
+  <footer class="footer">
+    <div class="footer__inner">
+      <span>&copy; Rob Lemon</span>
+      <span class="mono">v{{ app_version }}</span>
+    </div>
+  </footer>
+  {% endblock %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>
