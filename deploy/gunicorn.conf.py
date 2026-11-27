@@ -1,15 +1,21 @@
-"""Gunicorn settings. PENDING P:D-005 (hosting/proxy): a stub, not reviewed for production.
+"""Gunicorn settings for rulebucket.roblemon.net (P:D-005).
 
-Run: gunicorn -c deploy/gunicorn.conf.py wsgi:app
+Run by systemd (deploy/rulebucket.service):
+    gunicorn -c deploy/gunicorn.conf.py wsgi:app
 """
 
-# Only the local reverse proxy may connect. Port: one per app, fixed by D-005.
-bind = "127.0.0.1:8001"
-# SQLite with WAL: a few sync workers are plenty for a small app.
-workers = 2
+# Only nginx on this host connects. Ports: portal 8000, SquadStream 8001, Rule Bucket 8002.
+bind = "127.0.0.1:8002"
+# One process (D-011); threads serve the polling phones and the big screen (D-003).
+# SQLite WAL + busy_timeout handles the writers.
+workers = 1
+worker_class = "gthread"
+threads = 16
 timeout = 30
-# Logs to stdout/stderr for the service manager to collect.
+graceful_timeout = 20
+keepalive = 5
+# Logs to stdout/stderr; journald collects them (journalctl -u rulebucket).
 accesslog = "-"
 errorlog = "-"
-# PENDING D-005: trust X-Forwarded-* only from the proxy on this host.
+# nginx on this host sets X-Forwarded-*; the app trusts one hop via PROXY_FIX_HOPS=1.
 forwarded_allow_ips = "127.0.0.1"

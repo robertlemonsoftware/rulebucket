@@ -1,4 +1,5 @@
 import pytest
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app import create_app
 from app.config import REQUIRED_VARS, ConfigError
@@ -71,3 +72,39 @@ def test_error_message_never_contains_secret_values(valid_env: dict[str, str]) -
 def test_empty_environment_fails() -> None:
     with pytest.raises(ConfigError):
         create_app()
+
+
+def test_proxy_fix_off_by_default(valid_env: dict[str, str]) -> None:
+    app = create_app(valid_env)
+    assert app.config["PROXY_FIX_HOPS"] == 0
+    assert not isinstance(app.wsgi_app, ProxyFix)
+
+
+def test_proxy_fix_trusts_one_hop(valid_env: dict[str, str]) -> None:
+    app = create_app({**valid_env, "PROXY_FIX_HOPS": "1"})
+    assert isinstance(app.wsgi_app, ProxyFix)
+    assert (app.wsgi_app.x_for, app.wsgi_app.x_proto, app.wsgi_app.x_host) == (1, 1, 0)
+
+
+def test_proxy_fix_uses_forwarded_client_ip(valid_env: dict[str, str]) -> None:
+    app = create_app({**valid_env, "PROXY_FIX_HOPS": "1"})
+    seen: list[object] = []
+    inner = app.wsgi_app.app  # type: ignore[attr-defined]
+
+    def spy(environ: dict[str, object], start_response: object) -> object:
+        seen.append(environ.get("REMOTE_ADDR"))
+        return inner(environ, start_response)
+
+    app.wsgi_app.app = spy  # type: ignore[attr-defined]
+    app.test_client().get(
+        "/healthz",
+        headers={"X-Forwarded-For": "203.0.113.9, 198.51.100.7"},
+        environ_base={"REMOTE_ADDR": "127.0.0.1"},
+    )
+    assert seen == ["198.51.100.7"]  # only the last hop (added by nginx) is trusted
+
+
+@pytest.mark.parametrize("bad", ["-1", "4", "one", "1.5"])
+def test_proxy_fix_hops_rejects_bad_values(valid_env: dict[str, str], bad: str) -> None:
+    with pytest.raises(ConfigError, match="PROXY_FIX_HOPS"):
+        create_app({**valid_env, "PROXY_FIX_HOPS": bad})

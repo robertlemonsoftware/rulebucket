@@ -8,14 +8,14 @@ from flask import Flask
 from flask.testing import FlaskClient
 
 from app import create_app, db
-from app.config import REQUIRED_VARS
+from app.config import OPTIONAL_VARS, REQUIRED_VARS
 from tests.fake_portal import FakePortal
 
 
 @pytest.fixture(autouse=True)
 def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Remove required vars so a developer's shell can't make a test pass by accident."""
-    for name in (*REQUIRED_VARS, "APP_ENV"):
+    """Remove config vars so a developer's shell can't make a test pass by accident."""
+    for name in (*REQUIRED_VARS, *OPTIONAL_VARS):
         monkeypatch.delenv(name, raising=False)
 
 

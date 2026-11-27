@@ -6,6 +6,7 @@ from typing import Any
 
 from flask import Flask, jsonify
 from flask.typing import ResponseReturnValue
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.auth.client import init_portal
 from app.auth.guards import init_guards, public
@@ -33,11 +34,16 @@ def create_app(config: Mapping[str, Any] | None = None) -> Flask:
     app.config.from_mapping(load_config(source))
     if config is not None:
         app.config.update(
-            {
-                k: v
-                for k, v in config.items()
-                if k not in (*REQUIRED_VARS, *OPTIONAL_VARS, "APP_ENV")
-            }
+            {k: v for k, v in config.items() if k not in (*REQUIRED_VARS, *OPTIONAL_VARS)}
+        )
+
+    hops = app.config["PROXY_FIX_HOPS"]
+    if hops:
+        # D-011 (as SquadStream D-042): trust X-Forwarded-For/-Proto from exactly `hops`
+        # proxies (nginx, P:D-005), so join links and QR codes use https and request.remote_addr
+        # is the real client. Host comes from nginx's Host header.
+        app.wsgi_app = ProxyFix(  # type: ignore[method-assign]
+            app.wsgi_app, x_for=hops, x_proto=hops
         )
 
     configure_session(app)

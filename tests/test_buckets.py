@@ -355,6 +355,25 @@ def test_join_base_url_is_used_for_the_qr(valid_env: dict[str, str], portal: Fak
     )
 
 
+@pytest.mark.parametrize(("hops", "scheme"), [("1", "https"), ("0", "http")])
+def test_join_link_scheme_behind_nginx(
+    valid_env: dict[str, str], portal: FakePortal, hops: str, scheme: str
+) -> None:
+    # D-011: nginx terminates TLS and sends X-Forwarded-Proto; with PROXY_FIX_HOPS=1 the
+    # QR code says https. Without it the header is ignored (a client can't pick the scheme).
+    db.upgrade(valid_env["DATABASE_PATH"], quiet=True)
+    app = create_app(
+        {**valid_env, "TESTING": True, "WTF_CSRF_ENABLED": False, "PROXY_FIX_HOPS": hops}
+    )
+    client = app.test_client()
+    code = _host(client, portal)
+    html = client.get(
+        f"/buckets/{code}",
+        headers={"X-Forwarded-Proto": "https", "X-Forwarded-For": "203.0.113.9"},
+    ).get_data(as_text=True)
+    assert f'href="{scheme}://localhost/j/{code}"' in html
+
+
 def test_other_users_cannot_see_a_bucket(
     app: Flask, client: FlaskClient, portal: FakePortal
 ) -> None:

@@ -168,3 +168,25 @@ Status key: open | answered | superseded
   guest's list into an account on sign-in is R-005.
 - Decision: **A.** Guests keep their saved list on their device.
 - Decided on: 2026-11-24
+
+### D-011: Production deploy: port, proxy headers, workers
+- Status: answered
+- Raised: 2026-11-24 by Rob while adding the deploy files (P:D-005 answered, P:R-030)
+- Blocking: no
+- Context: Deployment. P:D-005 put every app behind nginx with systemd and gunicorn on one
+  Oracle VPS; the portal is on 8000 and SquadStream on 8001. The template's stub bound
+  `127.0.0.1:8001` (clashes with SquadStream) with 2 sync workers, and the app had no
+  `ProxyFix`, so behind nginx `url_for(..., _external=True)` built `http://` join links
+  and QR codes, and `request.remote_addr` was always 127.0.0.1.
+- Options: A) port 8002 (the one `roblemon-deploy` and the portal runbook §13 already use);
+  SquadStream's optional `PROXY_FIX_HOPS` (0 default, 1 in production), which wraps the
+  app in `ProxyFix(x_for=hops, x_proto=hops)` and leaves `Host` to nginx; one gunicorn
+  worker, `gthread` with 16 threads for the polling host screen and phones; systemd unit
+  and nginx site copied from SquadStream's (same sandboxing, no `add_header`: the app
+  sends its own security headers) B) as A with several workers
+- AI recommendation: A. One worker keeps the server's memory and the SQLite writers to one
+  process; threads cover the 1.5 s and 2.5 s polls (D-003). nginx sets (not appends)
+  `X-Forwarded-For` and `X-Forwarded-Proto` (`roblemon-proxy.conf`), so trusting one hop
+  can't be spoofed. `JOIN_BASE_URL` stays unset in production.
+- Decision: **A** (Rob's instruction).
+- Decided on: 2026-11-24

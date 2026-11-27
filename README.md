@@ -54,5 +54,10 @@ Phones can't reach `localhost`. Find your PC's address (`ipconfig`, "IPv4 Addres
 
 ## Template updates
 
-`py -m copier update` (see `roblemon-portal/docs/NEW_APP_FROM_TEMPLATE.md`). Deploy
-files in `deploy/` are stubs until the hosting decision (P:D-005).
+`py -m copier update` (see `roblemon-portal/docs/NEW_APP_FROM_TEMPLATE.md`).
+
+## Production
+
+`https://rulebucket.roblemon.net`, on the platform server with nginx, systemd and
+gunicorn on port 8002 (P:D-005, D-011). The files and production settings are in
+`deploy/README.md`; the server steps are in `roblemon-portal/deploy/README.md` §13.

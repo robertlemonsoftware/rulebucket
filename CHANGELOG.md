@@ -23,3 +23,10 @@
 - Saved slips: "Also save to my list" when dropping a slip in, and "From my list" to reuse
   one. Signed-in players keep the list on their account (migration 0004 adds
   `saved_slips`); guests keep it in the browser on that device (D-010).
+- Production deploy files (P:D-005, D-011): `deploy/gunicorn.conf.py` on `127.0.0.1:8002`
+  with one gthread worker and 16 threads, `rulebucket.service`,
+  `nginx-rulebucket.roblemon.net.conf` and `rulebucket.env.example`, modelled on
+  SquadStream's; gunicorn is a dependency. Replaces the template's pre-D-005 stubs.
+- Optional `PROXY_FIX_HOPS` (0 default, 1 in production) wraps the app in Werkzeug
+  `ProxyFix(x_for, x_proto)`, as SquadStream D-042, so join links and QR codes use https
+  behind nginx (D-011).

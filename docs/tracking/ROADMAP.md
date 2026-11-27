@@ -28,8 +28,9 @@ Status key: idea | planned | in-progress | done
     hosts keyed by `sub`.
   - [x] 7. **UI** (2026-11-24): HUD-lite tokens and macros; app.css adds the bucket, stage
     and animations (D-004).
-  - [ ] 8. **DNS and TLS**: subdomain (wildcard cert), Gunicorn service and proxy route
-    (`deploy/`, pending P:D-005).
+  - [ ] 8. **DNS and TLS**: subdomain (wildcard cert), Gunicorn service and proxy route.
+    Deploy files done 2026-11-24 (`deploy/`, D-011); DNS record and server steps
+    pending (P:R-030, `roblemon-portal/deploy/README.md` §13).
   - [ ] 9. **Verify**: sign-in handoff, a user without access is handled, expired token
     rejected, logout behaves, accessibility check passes.
   - [ ] 10. **Publish** a tile on the landing page by setting the app visibility in the portal.

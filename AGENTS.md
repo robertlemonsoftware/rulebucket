@@ -58,7 +58,8 @@ pre_commit install`) runs ruff and file hygiene on commit; mypy and pytest run i
   is a player's own slips, sent only to that player (`/p/<code>/mine`, D-010).
 - Animations live in `app/static/js/` and `app.css`; every one must check `RB.reduced`
   and set user text with `textContent` only.
-- Deploy files in `deploy/` are stubs pending P:D-005; don't wire them up.
+- Production: nginx + systemd + gunicorn on the platform server (P:D-005, D-011);
+  `deploy/README.md` lists the files. Changing them is a deployment decision for Rob.
 
 ## Tracking
 
